@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { controllerPath } from "@mercuryworkshop/scramjet-controller/path";
-import { resolveAndCheck } from "./netguard.js";
+import net from "node:net";
+import { isBlockedAddress, resolveAndCheck } from "./netguard.js";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,11 @@ const MOUNTS = [["/scramjet/", scramjetPath], ["/controller/", controllerPath], 
 wisp.options.allow_private_ips = false;
 wisp.options.allow_loopback_ips = false;
 wisp.options.allow_udp_streams = false;
+wisp.options.stream_limit_per_host = 50;
+wisp.options.stream_limit_total = 400;
+// wisp tests each hostname_blacklist entry with entry.test(hostname); a duck-typed entry lets netguard
+// vet literal-IP targets too (this covers ranges wisp's own list lacks, such as NAT64 64:ff9b::/96).
+wisp.options.hostname_blacklist = [{ test: (host) => net.isIP(host) !== 0 && isBlockedAddress(host) }];
 wisp.options.dns_method = async (host) => {
   const r = await resolveAndCheck(host);
   if (!r.ok) throw new Error(`blocked or unresolvable host: ${host}`);
@@ -52,7 +58,21 @@ async function serveStatic(req, res) {
   res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
 }
 
-export function createServer({ port = 8730, name = "home", quiet = false } = {}) {
+const DEFAULT_HOSTS = "proxy.learnyai.net,proxy2.learnyai.net";
+
+// The Wisp socket is only usable from this proxy's own frame page. Cloudflare Access is cookie based, so
+// without this check any page in a signed-in browser could open a cross-site WebSocket and relay through us.
+export function isAllowedWispOrigin(req, listenPort, publicHosts) {
+  const origin = req.headers.origin;
+  const host = String(req.headers.host ?? "").toLowerCase();
+  if (!origin || !host) return false;
+  if (publicHosts.includes(host)) return origin === `https://${host}`;
+  if (host === `127.0.0.1:${listenPort}` || host === `localhost:${listenPort}`) return origin === `http://${host}`;
+  return false;
+}
+
+export function createServer({ port = 8730, name = "home", quiet = false, hosts = process.env.STXRY_HOSTS ?? DEFAULT_HOSTS } = {}) {
+  const publicHosts = (Array.isArray(hosts) ? hosts : String(hosts).split(",")).map((h) => h.trim().toLowerCase()).filter(Boolean);
   if (quiet) logging.set_level(logging.NONE);
   const srv = http.createServer((req, res) => {
     if (req.url === "/health") {
@@ -62,7 +82,7 @@ export function createServer({ port = 8730, name = "home", quiet = false } = {})
     serveStatic(req, res);
   });
   srv.on("upgrade", (req, socket, head) => {
-    if (!req.url.startsWith("/wisp/")) return socket.destroy();
+    if (!req.url.startsWith("/wisp/") || !isAllowedWispOrigin(req, srv.address().port, publicHosts)) return socket.destroy();
     wisp.routeRequest(req, socket, head);
   });
   return new Promise((resolve) => srv.listen(port, "127.0.0.1", () => resolve(srv)));

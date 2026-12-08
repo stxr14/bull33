@@ -3,9 +3,29 @@ import { test, expect, beforeAll, afterAll } from "vitest";
 import net from "node:net";
 import { createServer } from "./server.js";
 import { client as wispClient } from "@mercuryworkshop/wisp-js/client";
+import WebSocket from "ws";
 
-let srv, base;
-beforeAll(async () => { srv = await createServer({ port: 0, name: "test", quiet: true }); base = `http://127.0.0.1:${srv.address().port}`; });
+let srv, base, OWN;
+
+// wisp-js's client cannot set an Origin header, so subclass it to open the socket with one.
+let nextOrigin = null;
+class OriginConnection extends wispClient.ClientConnection {
+  connect_ws() {
+    this.ws = new WebSocket(this.wisp_url, this.wisp_version === 2 ? "wisp-v2" : undefined, nextOrigin === null ? {} : { origin: nextOrigin });
+    this.ws.binaryType = "arraybuffer";
+    this.connecting = true;
+    this.ws.onmessage = (event) => { this.on_ws_msg(event); if (this.connected && this.connecting) { this.connecting = false; this.onopen(); } };
+    this.ws.onclose = () => { this.cleanup(); this.onclose(); };
+    this.ws.onerror = () => { this.cleanup(); this.onerror(); };
+  }
+}
+function connect(origin) {
+  nextOrigin = origin;
+  return new OriginConnection(`ws://127.0.0.1:${srv.address().port}/wisp/`);
+}
+
+
+beforeAll(async () => { srv = await createServer({ port: 0, name: "test", quiet: true }); base = `http://127.0.0.1:${srv.address().port}`; OWN = base; });
 afterAll(() => srv.close());
 
 test("health", async () => {
@@ -51,7 +71,7 @@ async function wispTo(host) {
   let hit = false;
   const target = net.createServer((s) => { hit = true; s.destroy(); });
   await new Promise((r) => target.listen(0, "127.0.0.1", r));
-  const conn = new wispClient.ClientConnection(`ws://127.0.0.1:${srv.address().port}/wisp/`);
+  const conn = connect(OWN);
   await new Promise((resolve, reject) => { conn.onopen = resolve; conn.onerror = reject; });
   const stream = conn.create_stream(host, target.address().port);
   const reason = await new Promise((resolve) => { stream.onclose = resolve; });
@@ -70,8 +90,30 @@ test.each(["127.0.0.1", "localhost", "192.168.1.1", "10.1.2.3", "169.254.169.254
   });
 
 test("wisp does not offer UDP streams", async () => {
-  const conn = new wispClient.ClientConnection(`ws://127.0.0.1:${srv.address().port}/wisp/`);
+  const conn = connect(OWN);
   await new Promise((resolve, reject) => { conn.onopen = resolve; conn.onerror = reject; });
   expect(() => conn.create_stream("1.1.1.1", 53, "udp")).toThrow(/udp is not enabled/);
+  conn.close();
+});
+
+function opens(origin) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.address().port}/wisp/`, origin === null ? {} : { origin });
+    ws.on("open", () => { ws.close(); resolve(true); });
+    ws.on("error", () => resolve(false));
+  });
+}
+test("wisp upgrade: own origin accepted, foreign and missing origin refused", async () => {
+  expect(await opens(OWN)).toBe(true);
+  expect(await opens("https://evil.example")).toBe(false);
+  expect(await opens("http://127.0.0.1:1")).toBe(false);
+  expect(await opens(null)).toBe(false);
+});
+
+test("wisp refuses literal NAT64 targets", async () => {
+  const conn = connect(OWN);
+  await new Promise((resolve, reject) => { conn.onopen = resolve; conn.onerror = reject; });
+  const stream = conn.create_stream("64:ff9b::7f00:1", 80);
+  expect(await new Promise((resolve) => { stream.onclose = resolve; })).toBe(HOST_BLOCKED);
   conn.close();
 });
