@@ -1,0 +1,8 @@
+tunnel: c9bd0a41-cf79-4f48-9201-5713ac0710f1
+credentials-file: C:\Users\Adam Rodriguez\.cloudflared\c9bd0a41-cf79-4f48-9201-5713ac0710f1.json
+ingress:
+  - hostname: proxy.learnyai.net
+    service: http://127.0.0.1:8730
+  - hostname: proxy2.learnyai.net
+    service: http://127.0.0.1:8730
+  - service: http_status:404

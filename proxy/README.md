@@ -31,3 +31,27 @@ Stop with Ctrl+C. Logs (Wisp connections, refused streams) go to stdout/stderr; 
 - The Wisp WebSocket only accepts upgrades whose `Origin` equals this proxy's own origin: `https://<Host>` for hosts in `STXRY_HOSTS` (comma separated, default `proxy.learnyai.net,proxy2.learnyai.net`), or `http://127.0.0.1:<port>` / `http://localhost:<port>` locally. A missing or foreign Origin is refused, so other sites in a signed-in browser cannot use the proxy as a relay.
 - UDP streams are disabled.
 - Static files cannot escape their package/public directories.
+
+## Tunnel and autostart
+
+Tunnel `stxry-proxy` (id `c9bd0a41-cf79-4f48-9201-5713ac0710f1`) routes `proxy.learnyai.net` and `proxy2.learnyai.net` to `http://127.0.0.1:8730` (see `cloudflared.yml`). The credentials JSON lives in `~/.cloudflared/` and is never committed.
+
+`install-service.ps1` registers two logon scheduled tasks: `stxry-proxy` (started) and `stxry-tunnel` (registered but DISABLED, not started).
+
+## Cloudflare Access (required before going live)
+
+Do not enable the tunnel until this is done, or the proxy is reachable from the internet without a login.
+
+1. Cloudflare dashboard -> Zero Trust -> Access -> Applications -> Add -> Self-hosted.
+2. Name `stxry proxy`, session 30 days, domains `proxy.learnyai.net` and `proxy2.learnyai.net`, path empty.
+3. Policy `owner`: Action Allow, Include -> Emails -> the owner's email. Login method: One-time PIN.
+4. Settings -> Cookies: SameSite **None**, HttpOnly on, "Enable binding cookie" off.
+5. CORS settings: allowed origin `https://cdn.jsdelivr.net`, allow credentials on, methods GET.
+
+Then enable the tunnel:
+
+```powershell
+# Enable-ScheduledTask stxry-tunnel; Start-ScheduledTask stxry-tunnel
+```
+
+Verify: `curl -sI https://proxy.learnyai.net/health` should be a 302 to `*.cloudflareaccess.com`. After signing in, `/health` returns the JSON. Also test the third-party-cookie case from a jsDelivr page with `credentials:"include"`; if blocked, the app uses the top-level fallback.
