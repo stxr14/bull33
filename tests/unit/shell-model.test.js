@@ -33,3 +33,25 @@ describe("chipState", () => {
     expect(chipState({ current: null, results: [{ reason: "timeout" }] })).toEqual({ state: "bad", text: "Offline" });
   });
 });
+
+import { serverChangeAction, isHttpUrl } from "../../app/ui/tabs.js";
+describe("serverChangeAction", () => {
+  const cur = { base: "https://a.example" };
+  it("does not re-render a fallback when the same server re-probes", () => {
+    expect(serverChangeAction("fallback", null, { current: cur, changed: false })).toBe("refresh");
+  });
+  it("re-renders a fallback when a different server took over", () => {
+    expect(serverChangeAction("fallback", null, { current: { base: "https://b.example" }, changed: true })).toBe("render");
+  });
+  it("re-renders a frame only when the base origin differs", () => {
+    expect(serverChangeAction("frame", "https://a.example", { current: cur, changed: false })).toBe("none");
+    expect(serverChangeAction("frame", "https://a.example", { current: { base: "https://b.example" }, changed: true })).toBe("render");
+  });
+});
+describe("isHttpUrl", () => {
+  it("accepts only http(s)", () => {
+    expect(isHttpUrl("https://x.com")).toBe(true);
+    expect(isHttpUrl("javascript:alert(1)")).toBe(false);
+    expect(isHttpUrl("stxry://newtab")).toBe(false);
+  });
+});

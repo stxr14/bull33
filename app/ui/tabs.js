@@ -37,3 +37,14 @@ export function chipState(servers) {
   if (results.some((r) => r.reason === "login")) return { state: "warn", text: "Sign in needed" };
   return { state: "bad", text: "Offline" };
 }
+
+const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
+export const isHttpUrl = (u) => { try { return /^https?:$/.test(new URL(u).protocol); } catch { return false; } };
+
+// What a web page view does when the ServerMonitor reports a round: "render" (build the frame), "refresh" (redraw the fallback) or "none".
+// A fallback caused by a ready-timeout must not re-render on every re-probe, only when a different server took over.
+export function serverChangeAction(mode, frameBase, { current, changed } = {}) {
+  if (mode === "fallback") return current && changed === true ? "render" : "refresh";
+  if (mode === "frame" && current && originOf(current.base) !== originOf(frameBase)) return "render";
+  return "none";
+}

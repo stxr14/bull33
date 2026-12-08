@@ -1,7 +1,7 @@
 import { el, icon } from "./dom.js";
 import { onSettings } from "../lib/settings.js";
 import { toNavigation } from "../lib/url.js";
-import { mountScene } from "./scene.js";
+import { mountScene, applyTheme } from "./scene.js";
 import { loadPage } from "./router.js";
 import { createDock } from "./dock.js";
 import { titleFor, nextActiveAfterClose, cycle } from "./tabs.js";
@@ -61,7 +61,7 @@ export async function mountShell(root, ctx) {
       view: el("div", "view hidden"),
       // Pages call these to report their own title/URL (e.g. the proxy frame navigating).
       setTitle(t) { tab.title = String(t ?? "").slice(0, 200) || titleFor(tab.url); renderTabs(); },
-      setUrl(u) { tab.url = String(u ?? "").slice(0, 4000); if (tab === active) { urlbar.value = tab.url; } },
+      setUrl(u) { tab.url = String(u ?? "").slice(0, 4000); if (tab === active && document.activeElement !== urlbar) urlbar.value = tab.url; },
     };
     views.append(tab.view);
     return tab;
@@ -156,6 +156,8 @@ export async function mountShell(root, ctx) {
   const onKey = (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
+    const typing = e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable;
+    if ((k === "t" || k === "w") && (e.repeat || typing)) return;
     if (k === "t") { e.preventDefault(); shell.open(NEW_TAB, { newTab: true }); }
     else if (k === "w") { e.preventDefault(); if (active) shell.closeTab(active.id); }
     else if (k === "l") { e.preventDefault(); urlbar.focus(); urlbar.select(); }
@@ -168,6 +170,7 @@ export async function mountShell(root, ctx) {
   const beforeUnload = (e) => { e.preventDefault(); e.returnValue = ""; };
   let guarded = false, iconLink = null;
   function applySettings(s) {
+    applyTheme(root, s);
     scene.update(s);
     if (s.preventClose && !guarded) { addEventListener("beforeunload", beforeUnload); guarded = true; }
     if (!s.preventClose && guarded) { removeEventListener("beforeunload", beforeUnload); guarded = false; }

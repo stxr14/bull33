@@ -1,5 +1,5 @@
 import { el } from "../ui/dom.js";
-import { titleFor } from "../ui/tabs.js";
+import { titleFor, isHttpUrl, serverChangeAction } from "../ui/tabs.js";
 
 const READY_TIMEOUT_MS = 10_000;
 const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
@@ -22,6 +22,7 @@ export function mount(container, ctx, tab) {
   }
 
   function showFrame(base) {
+    if (!isHttpUrl(startUrl())) { showFallback(); return; }
     dropFrame(); dropFocus(); wrap.replaceChildren();
     mode = "frame"; frameBase = base;
     frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write", title: tab.title || "Page" });
@@ -32,7 +33,6 @@ export function mount(container, ctx, tab) {
       ctx.servers?.reportFailure?.();
       showFallback();
     };
-    frame.addEventListener("error", fail);
     readyTimer = setTimeout(fail, READY_TIMEOUT_MS);
   }
 
@@ -42,6 +42,7 @@ export function mount(container, ctx, tab) {
     const servers = ctx.servers;
     const loginRes = (servers?.results ?? []).find((r) => r.reason === "login");
     const needsLogin = !servers?.current && !!loginRes;
+    const safe = isHttpUrl(startUrl());
     const box = el("div", "web-fallback");
     box.append(
       el("strong", "web-fb-title", { text: titleFor(startUrl()) }),
@@ -49,6 +50,7 @@ export function mount(container, ctx, tab) {
       el("div", "web-fb-msg", { text: servers ? (needsLogin ? "Sign in to your proxy" : "Proxy offline") : "Proxy is still starting" }),
     );
     const row = el("div", "web-fb-actions");
+    if (!safe) { box.append(row); wrap.append(box); return; }
     if (needsLogin) {
       const b = el("button", "btn btn-primary", { type: "button", text: "Sign in" });
       b.addEventListener("click", () => {
@@ -59,8 +61,13 @@ export function mount(container, ctx, tab) {
       });
       row.append(b);
     }
+    if (servers?.current) {
+      const retry = el("button", "btn btn-primary", { type: "button", text: "Retry" });
+      retry.addEventListener("click", () => render());
+      row.append(retry);
+    }
     const open = el("button", "btn", { type: "button", text: "Open in new tab" });
-    open.addEventListener("click", () => window.open(startUrl(), "_blank", "noopener"));
+    open.addEventListener("click", () => { if (isHttpUrl(startUrl())) window.open(startUrl(), "_blank", "noopener"); });
     const check = el("button", "btn", { type: "button", text: "Check servers" });
     check.disabled = !servers;
     check.addEventListener("click", () => recheck());
@@ -95,11 +102,10 @@ export function mount(container, ctx, tab) {
 
   function watchServers() {
     const attach = () => {
-      offChange = ctx.servers.onChange(({ current }) => {
+      offChange = ctx.servers.onChange((payload) => {
         if (destroyed) return;
-        if (mode === "fallback" && current) render();
-        else if (mode === "frame" && current && originOf(current.base) !== originOf(frameBase)) render();
-        else if (mode === "fallback") showFallback();
+        const act = serverChangeAction(mode, frameBase, payload);
+        if (act === "render") render(); else if (act === "refresh") showFallback();
       });
     };
     if (ctx.servers) attach();
