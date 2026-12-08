@@ -131,6 +131,7 @@ export async function mountShell(root, ctx) {
     attachServers(monitor) { dock?.attach(monitor); },
     destroy() { cleanups.forEach((fn) => fn()); scene.destroy(); dock?.destroy(); sceneHost.remove(); shellEl.remove(); },
   };
+  ctx.shell = shell; // lets pages (e.g. New Tab) open URLs
   dock = createDock(ctx, shell);
   shellEl.append(dock.el);
 

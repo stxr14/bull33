@@ -106,3 +106,23 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .dock-label { font-size: 11px; line-height: 1; }
 @media (max-width: 520px) { .dock-btn { width: 48px; } .tab { min-width: 100px; } .toolbar { padding: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .tab { transition: none; } }
+
+/* New Tab page */
+.nt { position: relative; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px 20px 9vh; background: transparent; }
+.nt-name { margin: 0; font-size: clamp(56px, 9vw, 120px); line-height: 1; font-weight: 900; letter-spacing: 1px; background: linear-gradient(180deg, #fff 25%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(56, 169, 255, 0.55)); }
+.nt-search-wrap { position: relative; width: 100%; max-width: 560px; }
+.nt-mag { z-index: 1; position: absolute; left: 18px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--muted); pointer-events: none; }
+.nt-search { width: 100%; box-sizing: border-box; height: 48px; padding: 0 20px 0 48px; border-radius: 24px; font-size: 16px; background: rgba(12, 28, 56, 0.6); border-color: rgba(47, 93, 154, 0.75); backdrop-filter: blur(8px); }
+.nt-search::placeholder { color: var(--muted); }
+.nt-grid { display: grid; grid-template-columns: repeat(6, 84px); gap: 18px 14px; justify-content: center; }
+.nt-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 84px; padding: 0; background: none; border: 0; color: var(--text); cursor: pointer; }
+.nt-tile-face { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; background: rgba(22, 48, 90, 0.55); border: 1px solid rgba(47, 93, 154, 0.6); transition: transform .15s, border-color .15s, background .15s; }
+.nt-tile-face svg { width: 28px; height: 28px; }
+.nt-tile:hover .nt-tile-face, .nt-tile:focus-visible .nt-tile-face { transform: translateY(-3px); border-color: var(--accent); background: rgba(30, 64, 120, 0.7); }
+.nt-tile:focus-visible { outline: none; }
+.nt-tile-label { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-menu { position: absolute; z-index: 5; min-width: 150px; padding: 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); backdrop-filter: blur(10px); }
+.nt-menu-item { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); cursor: pointer; }
+.nt-menu-item:hover, .nt-menu-item:focus-visible { background: rgba(124, 196, 255, 0.16); outline: none; }
+@media (max-width: 520px) { .nt-grid { grid-template-columns: repeat(4, 76px); gap: 16px 8px; } .nt-tile { width: 76px; } }
+@media (prefers-reduced-motion: reduce) { .nt-tile-face { transition: none; } }
