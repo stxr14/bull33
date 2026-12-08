@@ -3,6 +3,7 @@ import { ServerMonitor } from "./lib/servers.js";
 import { idb } from "./lib/idb.js";
 import { bootWithSkip } from "./lib/boot.js";
 import { mountBootScreen } from "./ui/boot-screen.js";
+import { el } from "./ui/dom.js";
 
 export async function start(root, base) {
   const ctx = { root, base, settings: loadSettings(), idb, servers: null, learny: false };
@@ -21,6 +22,7 @@ export async function start(root, base) {
       } },
     { id: "server", label: "Finding server", run: async () => {
         ctx.servers = new ServerMonitor(() => ctx.settings.servers);
+        shellP?.then((sh) => sh.attachServers?.(ctx.servers)); // shell may already be mounted (boot skipped)
         const best = await ctx.servers.start();
         if (!best) {
           const login = ctx.servers.results.some((r) => r.reason === "login");
@@ -36,11 +38,10 @@ export async function start(root, base) {
     { id: "ui", label: "Loading UI", run: async () => { await ensureShell(); } },
   ];
   const showError = (err) => {
-    const box = document.createElement("div");
-    box.className = "boot-error"; box.setAttribute("role", "alert");
-    const h = document.createElement("strong"); h.textContent = "stxry couldn't load its interface";
-    const note = document.createElement("div"); note.textContent = err?.message ?? "Unknown error";
-    const btn = document.createElement("button"); btn.textContent = "Reload"; btn.onclick = () => location.reload();
+    const box = el("div", "boot-error"); box.setAttribute("role", "alert");
+    const h = el("strong"); h.textContent = "stxry couldn't load its interface";
+    const note = el("div"); note.textContent = err?.message ?? "Unknown error";
+    const btn = el("button"); btn.textContent = "Reload"; btn.onclick = () => location.reload();
     box.append(h, note, btn); root.append(box);
   };
   const { shell } = await bootWithSkip({ steps, ensureShell, screen: boot, onError: showError });

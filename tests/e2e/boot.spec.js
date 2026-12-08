@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
 
 test("boot screen shows 6 steps then the shell", async ({ page }) => {
+  // Locally the proxy hosts fail instantly (CORS/offline) and boot finishes in about a second, so hold the probes briefly
+  // to give the assertions a stable window.
+  await page.route(/proxy2?\.learnyai\.net/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.abort(); });
   await page.goto("/index.svg");
   const boot = page.locator(".boot");
   await expect(boot).toBeVisible();

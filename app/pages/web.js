@@ -1,0 +1,134 @@
+import { el } from "../ui/dom.js";
+import { titleFor } from "../ui/tabs.js";
+
+const READY_TIMEOUT_MS = 10_000;
+const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
+
+// Web page view: shows a URL through the proxy frame, or a "Proxy offline" panel when no server is usable.
+export function mount(container, ctx, tab) {
+  const wrap = el("div", "web");
+  container.append(wrap);
+  let frame = null, frameBase = null, mode = "none", readyTimer = 0, offChange = null, pollTimer = 0, destroyed = false;
+  let focusHandler = null;
+
+  const startUrl = () => tab.url;
+  const clearTimers = () => { clearTimeout(readyTimer); readyTimer = 0; };
+  const dropFrame = () => { clearTimers(); frame?.remove(); frame = null; frameBase = null; };
+  const dropFocus = () => { if (focusHandler) { removeEventListener("focus", focusHandler); focusHandler = null; } };
+
+  function post(type, extra) {
+    const origin = frameBase && originOf(frameBase);
+    if (frame?.contentWindow && origin) frame.contentWindow.postMessage({ type, ...extra }, origin);
+  }
+
+  function showFrame(base) {
+    dropFrame(); dropFocus(); wrap.replaceChildren();
+    mode = "frame"; frameBase = base;
+    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write", title: tab.title || "Page" });
+    wrap.append(frame);
+    const failed = frame;
+    const fail = () => {
+      if (destroyed || frame !== failed) return;
+      ctx.servers?.reportFailure?.();
+      showFallback();
+    };
+    frame.addEventListener("error", fail);
+    readyTimer = setTimeout(fail, READY_TIMEOUT_MS);
+  }
+
+  function showFallback() {
+    dropFrame(); dropFocus(); wrap.replaceChildren();
+    mode = "fallback";
+    const servers = ctx.servers;
+    const loginRes = (servers?.results ?? []).find((r) => r.reason === "login");
+    const needsLogin = !servers?.current && !!loginRes;
+    const box = el("div", "web-fallback");
+    box.append(
+      el("strong", "web-fb-title", { text: titleFor(startUrl()) }),
+      el("div", "web-fb-url", { text: startUrl() }),
+      el("div", "web-fb-msg", { text: servers ? (needsLogin ? "Sign in to your proxy" : "Proxy offline") : "Proxy is still starting" }),
+    );
+    const row = el("div", "web-fb-actions");
+    if (needsLogin) {
+      const b = el("button", "btn btn-primary", { type: "button", text: "Sign in" });
+      b.addEventListener("click", () => {
+        window.open(`${loginRes.base.replace(/\/$/, "")}/health`, "_blank", "noopener");
+        dropFocus();
+        focusHandler = () => { dropFocus(); recheck(); };
+        addEventListener("focus", focusHandler);
+      });
+      row.append(b);
+    }
+    const open = el("button", "btn", { type: "button", text: "Open in new tab" });
+    open.addEventListener("click", () => window.open(startUrl(), "_blank", "noopener"));
+    const check = el("button", "btn", { type: "button", text: "Check servers" });
+    check.disabled = !servers;
+    check.addEventListener("click", () => recheck());
+    row.append(open, check);
+    box.append(row);
+    wrap.append(box);
+  }
+
+  async function recheck() {
+    try { await ctx.servers?.check(); } catch { /* shown as offline */ }
+    if (!destroyed) render();
+  }
+
+  function render() {
+    const base = ctx.servers?.current?.base;
+    if (base) showFrame(base); else showFallback();
+  }
+
+  function onMessage(e) {
+    // Only the current proxy frame may talk to us, and only from its exact origin.
+    if (!frame || e.source !== frame.contentWindow || e.origin !== originOf(frameBase)) return;
+    const d = e.data;
+    if (!d || typeof d.type !== "string") return;
+    if (d.type === "stxry:ready") clearTimers();
+    else if (d.type === "stxry:nav" && typeof d.url === "string" && /^https?:\/\//i.test(d.url)) {
+      clearTimers();
+      tab.setUrl(d.url);
+      tab.setTitle(typeof d.title === "string" && d.title.trim() ? d.title.trim() : titleFor(d.url));
+    }
+  }
+  addEventListener("message", onMessage);
+
+  function watchServers() {
+    const attach = () => {
+      offChange = ctx.servers.onChange(({ current }) => {
+        if (destroyed) return;
+        if (mode === "fallback" && current) render();
+        else if (mode === "frame" && current && originOf(current.base) !== originOf(frameBase)) render();
+        else if (mode === "fallback") showFallback();
+      });
+    };
+    if (ctx.servers) attach();
+    else {
+      let tries = 0;
+      pollTimer = setInterval(() => {
+        if (ctx.servers) { clearInterval(pollTimer); pollTimer = 0; attach(); if (mode === "fallback") render(); }
+        else if (++tries > 240) { clearInterval(pollTimer); pollTimer = 0; }
+      }, 500);
+    }
+  }
+
+  render();
+  watchServers();
+
+  return {
+    title: tab.title || titleFor(startUrl()),
+    onNav(cmd) {
+      if (mode === "frame") {
+        if (cmd === "back" || cmd === "forward" || cmd === "reload") post(`stxry:${cmd}`);
+      } else if (cmd === "reload") recheck();
+    },
+    unmount() {
+      destroyed = true;
+      removeEventListener("message", onMessage);
+      dropFocus(); dropFrame();
+      clearInterval(pollTimer);
+      offChange?.();
+      wrap.remove();
+    },
+  };
+}
