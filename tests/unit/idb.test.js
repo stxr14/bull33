@@ -15,3 +15,9 @@ test("set/get/all/del round-trip in both stores", async () => {
   await idb.clear();
   expect(await idb.all("sounds")).toEqual([]);
 });
+
+test("a failing request rejects instead of hanging", async () => {
+  await expect(idb.set("sounds", "bad", () => {})).rejects.toBeTruthy();
+  await idb.set("sounds", "ok", 1);
+  expect(await idb.get("sounds", "ok")).toBe(1);
+});

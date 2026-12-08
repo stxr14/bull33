@@ -3,13 +3,20 @@ function open() {
   dbp ??= new Promise((res, rej) => {
     const req = indexedDB.open(DB, 1);
     req.onupgradeneeded = () => STORES.forEach((s) => req.result.objectStoreNames.contains(s) || req.result.createObjectStore(s));
-    req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+    req.onsuccess = () => { req.result.onversionchange = () => { req.result.close(); dbp = undefined; }; res(req.result); };
+    req.onerror = () => { dbp = undefined; rej(req.error); };
   });
   return dbp;
 }
 async function tx(store, mode, fn) {
   const db = await open();
-  return new Promise((res, rej) => { const t = db.transaction(store, mode); const r = fn(t.objectStore(store)); t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error); });
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode);
+    t.oncomplete = () => res(r?.result); t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error ?? new Error("Transaction aborted"));
+    let r;
+    try { r = fn(t.objectStore(store)); } catch (e) { try { t.abort(); } catch {} rej(e); }
+  });
 }
 export const idb = {
   get: (s, k) => tx(s, "readonly", (o) => o.get(k)),

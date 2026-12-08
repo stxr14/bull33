@@ -13,7 +13,7 @@
       var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
       css.rel = "stylesheet"; css.href = base + "app/theme.css";
       document.getElementById("stxry").appendChild(css);
-      import(base + "app/main.js").then(function (m) { m.start(document.getElementById("stxry"), base); })
+      import(base + "app/main.js").then(function (m) { return m.start(document.getElementById("stxry"), base); })
         .catch(function (e) { document.getElementById("stxry").textContent = "stxry failed to load: " + e.message; });
     })();
   ]]></script>
