@@ -55,3 +55,15 @@ Then enable the tunnel:
 ```
 
 Verify: `curl -sI https://proxy.learnyai.net/health` should be a 302 to `*.cloudflareaccess.com`. After signing in, `/health` returns the JSON. Also test the third-party-cookie case from a jsDelivr page with `credentials:"include"`; if blocked, the app uses the top-level fallback.
+
+### Sign-in per hostname
+
+Each hostname (`proxy.learnyai.net` and `proxy2.learnyai.net`) needs one top-level sign-in at `https://<host>/health` before stxry browser can use it. The `CF_Authorization` cookie is per host, and an unauthenticated cross-origin fetch gets a 302 that fails CORS. Access's CORS settings answer preflights; allowed methods GET and OPTIONS are enough for `/health`.
+
+## How the pieces connect
+
+The Wisp WebSocket is opened by the proxy frame page itself (served from the proxy host), so its Origin is the proxy host, which the guard allows. `cdn.jsdelivr.net` only frames that page and fetches `/health`.
+
+## Known follow-ups
+
+cloudflared 2026.7.3 is outdated (winget does not manage this install). Upgrade manually from https://github.com/cloudflare/cloudflared/releases.
