@@ -117,3 +117,22 @@ test("wisp refuses literal NAT64 targets", async () => {
   expect(await new Promise((resolve) => { stream.onclose = resolve; })).toBe(HOST_BLOCKED);
   conn.close();
 });
+
+function ping(path, origin) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${srv.address().port}${path}`, origin === null ? {} : { origin });
+    let opened = false;
+    ws.on("open", () => { opened = true; });
+    ws.on("close", (code) => resolve({ opened, code }));
+    ws.on("error", () => resolve({ opened: false, code: null }));
+  });
+}
+test("wisp-ping: cdn origin handshakes and closes cleanly", async () => {
+  expect(await ping("/wisp-ping/", "https://cdn.jsdelivr.net")).toEqual({ opened: true, code: 1000 });
+});
+test("wisp-ping: foreign origin refused", async () => {
+  expect(await ping("/wisp-ping/", "https://evil.example")).toEqual({ opened: false, code: null });
+});
+test("wisp: cdn origin is still refused (only wisp-ping accepts it)", async () => {
+  expect(await opens("https://cdn.jsdelivr.net")).toBe(false);
+});

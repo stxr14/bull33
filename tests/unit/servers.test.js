@@ -106,3 +106,75 @@ describe("ServerMonitor", () => {
     monitor.stop();
   });
 });
+
+describe("probe hardening", () => {
+  test("hung WebSocket is closed when the probe times out", async () => {
+    const closeSpy = vi.fn();
+    const hung = class { close() { closeSpy(); } };
+    const r = await probeServer("https://a.example", { fetchImpl: fakeFetch({ "a.example": {} }), wsImpl: hung, timeoutMs: 50 });
+    expect(r.reason).toBe("timeout");
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("wisp check connects to /wisp-ping/", async () => {
+    const urls = [];
+    const rec = class { constructor(u) { urls.push(u); setTimeout(() => this.onopen?.(), 1); } close() {} };
+    const r = await probeServer("https://a.example", { fetchImpl: fakeFetch({ "a.example": {} }), wsImpl: rec });
+    expect(r.ok).toBe(true);
+    expect(urls).toEqual(["wss://a.example/wisp-ping/"]);
+  });
+
+  test("bases are normalised before dedupe", async () => {
+    const { results } = await pickServer(["https://a.example/", "https://a.example", " https://a.example/// "], { fetchImpl: fakeFetch({}), wsImpl: goodWs() });
+    expect(results.map((r) => r.base)).toEqual(["https://a.example"]);
+  });
+});
+
+describe("ServerMonitor races", () => {
+  let monitor;
+  afterEach(() => { monitor?.stop(); monitor = null; });
+
+  test("overlapping rounds: the newest result wins even if the older round finishes last", async () => {
+    let bases = ["https://old.example"];
+    const fetchImpl = fakeFetch({ "old.example": { delay: 60 }, "new.example": { delay: 5 } });
+    monitor = new ServerMonitor(() => bases, { fetchImpl, wsImpl: goodWs() });
+    const seen = [];
+    monitor.onChange((e) => seen.push(e.current?.base ?? null));
+    const older = monitor.check();
+    bases = ["https://new.example"];
+    const newer = monitor.start();
+    await Promise.all([older, newer]);
+    expect(monitor.current.base).toBe("https://new.example");
+    expect(seen).toEqual(["https://new.example"]);
+  });
+
+  test("reportFailure during an in-flight round queues at most one extra round", async () => {
+    const getBases = vi.fn(() => ["https://a.example"]);
+    monitor = new ServerMonitor(getBases, { fetchImpl: fakeFetch({ "a.example": { delay: 20 } }), wsImpl: goodWs() });
+    const round = monitor.check();
+    monitor.reportFailure();
+    monitor.reportFailure();
+    monitor.reportFailure();
+    await round;
+    expect(getBases).toHaveBeenCalledTimes(2);
+  });
+
+  test("no notification after stop()", async () => {
+    monitor = new ServerMonitor(() => ["https://a.example"], { fetchImpl: fakeFetch({ "a.example": { delay: 20 } }), wsImpl: goodWs() });
+    const listener = vi.fn();
+    monitor.onChange(listener);
+    const round = monitor.check();
+    monitor.stop();
+    await round;
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  test("a throwing listener does not block the others", async () => {
+    monitor = new ServerMonitor(() => ["https://a.example"], { fetchImpl: fakeFetch({}), wsImpl: goodWs() });
+    const after = vi.fn();
+    monitor.onChange(() => { throw new Error("boom"); });
+    monitor.onChange(after);
+    await monitor.check();
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+});

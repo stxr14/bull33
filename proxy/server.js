@@ -7,6 +7,7 @@ import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { controllerPath } from "@mercuryworkshop/scramjet-controller/path";
 import net from "node:net";
+import { WebSocketServer } from "ws";
 import { isBlockedAddress, resolveAndCheck } from "./netguard.js";
 
 const require = createRequire(import.meta.url);
@@ -81,7 +82,15 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
     }
     serveStatic(req, res);
   });
+  // Handshake-only liveness probe used by the client's server picker. It completes the upgrade and closes
+  // at once; it never reaches wisp.routeRequest, so no streams can be opened through it.
+  const wispPing = new WebSocketServer({ noServer: true });
   srv.on("upgrade", (req, socket, head) => {
+    if (req.url.startsWith("/wisp-ping/")) {
+      const ok = req.headers.origin === ORIGIN || isAllowedWispOrigin(req, srv.address().port, publicHosts);
+      if (!ok) return socket.destroy();
+      return wispPing.handleUpgrade(req, socket, head, (ws) => ws.close(1000));
+    }
     if (!req.url.startsWith("/wisp/") || !isAllowedWispOrigin(req, srv.address().port, publicHosts)) return socket.destroy();
     wisp.routeRequest(req, socket, head);
   });
