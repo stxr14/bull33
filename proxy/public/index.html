@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>stxry</title>
+<style>html,body{margin:0;height:100%;background:#0b1a33}iframe{border:0;width:100%;height:100%}</style>
+<script src="/scramjet/scramjet.js"></script>
+<script src="/controller/controller.api.js"></script>
+</head><body>
+<script type="module">
+import EpoxyTransport from "/epoxy/index.mjs";
+
+const PARENT = "https://cdn.jsdelivr.net";
+const { Controller } = $scramjetController;
+
+await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+const reg = await navigator.serviceWorker.ready;
+
+const transport = new EpoxyTransport({ wisp: `${location.origin.replace(/^http/, "ws")}/wisp/` });
+await transport.init();
+const controller = new Controller({ serviceworker: reg.active, transport });
+await controller.wait();
+
+const frame = controller.createFrame();
+document.body.append(frame.element);
+
+// The proxied page lives at <prefix><encoded real url>; recover the real URL for the parent.
+const framePrefix = new URL(frame.prefix, location.href).href;
+function realUrl() {
+  try {
+    const href = frame.element.contentWindow.location.href;
+    return href.startsWith(framePrefix) ? controller.config.codec.decode(href.slice(framePrefix.length)) : "";
+  } catch { return ""; }
+}
+let last = "";
+function tell() {
+  const url = realUrl();
+  let title = "";
+  try { title = frame.element.contentDocument?.title ?? ""; } catch {}
+  const sig = url + "\n" + title;
+  if (!url || sig === last) return;
+  last = sig;
+  parent.postMessage({ type: "stxry:nav", url, title }, PARENT);
+}
+frame.element.addEventListener("load", tell);
+setInterval(tell, 500);
+
+const start = new URLSearchParams(location.hash.slice(1)).get("u");
+if (start && /^https?:\/\//.test(start)) frame.go(start);
+
+addEventListener("message", (e) => {
+  if (e.origin !== PARENT || !e.data || typeof e.data.type !== "string") return;
+  if (e.data.type === "stxry:go" && typeof e.data.url === "string" && /^https?:\/\//.test(e.data.url)) frame.go(e.data.url);
+  if (e.data.type === "stxry:back") frame.back();
+  if (e.data.type === "stxry:forward") frame.forward();
+  if (e.data.type === "stxry:reload") frame.reload();
+});
+parent.postMessage({ type: "stxry:ready" }, PARENT);
+</script></body></html>
