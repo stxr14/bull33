@@ -4,11 +4,13 @@ import { idb } from "./lib/idb.js";
 import { bootWithSkip } from "./lib/boot.js";
 import { mountBootScreen } from "./ui/boot-screen.js";
 import { el } from "./ui/dom.js";
+import { applyCloakOnBoot } from "./lib/cloak.js";
 
 export async function start(root, base) {
   const ctx = { root, base, settings: loadSettings(), idb, servers: null, learny: false };
   window.stxry = ctx;
   onSettings((s) => { ctx.settings = s; });
+  if (applyCloakOnBoot(ctx.settings)) return undefined; // cloak opened; this tab is being redirected
   const boot = ctx.settings.bootScreen ? mountBootScreen(root) : null;
   let shellP;
   const ensureShell = () => (shellP ??= import("./ui/shell.js").then(({ mountShell }) => mountShell(root, ctx)));
