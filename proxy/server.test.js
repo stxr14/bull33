@@ -136,3 +136,31 @@ test("wisp-ping: foreign origin refused", async () => {
 test("wisp: cdn origin is still refused (only wisp-ping accepts it)", async () => {
   expect(await opens("https://cdn.jsdelivr.net")).toBe(false);
 });
+
+// A client that sends an unmasked frame makes ws emit 'error'. Without a listener that crashes the process.
+test("wisp-ping: an invalid frame does not take the proxy down", async () => {
+  const port = srv.address().port;
+  await new Promise((resolve, reject) => {
+    const sock = net.connect(port, "127.0.0.1", () => {
+      sock.write(
+        "GET /wisp-ping/ HTTP/1.1\r\n" +
+        `Host: 127.0.0.1:${port}\r\n` +
+        "Origin: https://cdn.jsdelivr.net\r\n" +
+        "Upgrade: websocket\r\nConnection: Upgrade\r\n" +
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+      );
+    });
+    let head = "";
+    sock.on("data", (chunk) => {
+      head += chunk.toString("latin1");
+      if (!head.includes("\r\n\r\n")) return;
+      sock.removeAllListeners("data");
+      sock.write(Buffer.from([0x81, 0x01, 0x41])); // text frame, length 1, MASK bit clear
+      sock.on("error", () => {});
+      setTimeout(() => { sock.destroy(); resolve(); }, 100);
+    });
+    sock.on("error", reject);
+  });
+  const r = await fetch(`${base}/health`);
+  expect(r.status).toBe(200);
+});

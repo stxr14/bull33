@@ -84,12 +84,15 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
   });
   // Handshake-only liveness probe used by the client's server picker. It completes the upgrade and closes
   // at once; it never reaches wisp.routeRequest, so no streams can be opened through it.
-  const wispPing = new WebSocketServer({ noServer: true });
+  const wispPing = new WebSocketServer({ noServer: true, maxPayload: 16 });
   srv.on("upgrade", (req, socket, head) => {
     if (req.url.startsWith("/wisp-ping/")) {
       const ok = req.headers.origin === ORIGIN || isAllowedWispOrigin(req, srv.address().port, publicHosts);
       if (!ok) return socket.destroy();
-      return wispPing.handleUpgrade(req, socket, head, (ws) => ws.close(1000));
+      return wispPing.handleUpgrade(req, socket, head, (ws) => {
+        ws.on("error", () => {}); // a malformed frame from the client must not crash the process
+        ws.close(1000);
+      });
     }
     if (!req.url.startsWith("/wisp/") || !isAllowedWispOrigin(req, srv.address().port, publicHosts)) return socket.destroy();
     wisp.routeRequest(req, socket, head);
