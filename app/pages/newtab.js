@@ -1,27 +1,35 @@
-import { el } from "../ui/dom.js";
-import { icon } from "../ui/icons.js";
+import { el, icon } from "../ui/dom.js";
+import { faviconUrl, fallbackBadge } from "../ui/icons.js";
 import { toNavigation } from "../lib/url.js";
 import { saveSettings, onSettings } from "../lib/settings.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-// Parses static icon markup into a live SVG node (never via innerHTML, since the app runs in an SVG document).
-function svgNode(markup) {
-  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
-  return document.importNode(doc.documentElement, true);
+// Builds a shortcut face: the site's real favicon, swapped for a letter badge if it fails or comes back blank.
+function siteFace(s) {
+  const face = el("span", "nt-tile-face");
+  const badge = () => {
+    const b = fallbackBadge(s.name, s.url);
+    const n = el("span", "nt-badge", { text: b.letter, style: `background:${b.color}` });
+    face.replaceChildren(n);
+  };
+  const src = faviconUrl(s.url);
+  if (!src) { badge(); return face; }
+  const img = el("img", "nt-fav", { src, alt: "", width: "28", height: "28", referrerpolicy: "no-referrer", loading: "lazy", decoding: "async" });
+  img.addEventListener("error", badge, { once: true });
+  img.addEventListener("load", () => { if (img.naturalWidth <= 1) badge(); else face.classList.add("loaded"); }, { once: true });
+  face.append(img);
+  return face;
 }
 
-const MAGNIFIER = `<svg xmlns="${SVG_NS}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`;
-
-// New Tab page: stxr14 wordmark, search box and shortcut tiles. Shell handle comes from ctx.shell.
+// New Tab page: "stxry browser" wordmark, search box and shortcut tiles. Shell handle comes from ctx.shell.
 export function mount(container, ctx) {
-  const page = el("div", "nt");
-  const name = el("h1", "nt-name", { text: "stxr14" });
+  const page = el("div", "nt nt-enter");
+  const enterTimer = setTimeout(() => page.classList.remove("nt-enter"), 1600); // entrance plays once, not on re-renders
+  const name = el("h1", "nt-name", { "aria-label": "stxry browser" });
+  name.append(el("span", "nt-name-a", { text: "stxry" }), " ", el("span", "nt-name-b", { text: "browser" }));
 
   const searchWrap = el("div", "nt-search-wrap");
   const search = el("input", "nt-search", { type: "text", placeholder: "Search or enter URL", spellcheck: "false", autocomplete: "off", autocapitalize: "off", "aria-label": "Search or enter URL" });
-  const mag = el("span", "nt-mag"); mag.setAttribute("aria-hidden", "true");
-  mag.append(svgNode(MAGNIFIER));
+  const mag = icon("search", 18); mag.classList.add("nt-mag");
   searchWrap.append(mag, search);
 
   const grid = el("div", "nt-grid");
@@ -56,11 +64,9 @@ export function mount(container, ctx) {
   }
 
   function renderTiles(list = ctx.settings.shortcuts ?? []) {
-    grid.replaceChildren(...list.map((s) => {
-      const tile = el("button", "nt-tile", { type: "button", title: s.name });
-      const face = el("span", "nt-tile-face");
-      face.append(svgNode(icon(s.icon)));
-      tile.append(face, el("span", "nt-tile-label", { text: s.name }));
+    grid.replaceChildren(...list.map((s, i) => {
+      const tile = el("button", "nt-tile", { type: "button", title: s.name, style: `--i:${i}` });
+      tile.append(siteFace(s), el("span", "nt-tile-label", { text: s.name }));
       tile.addEventListener("click", () => openUrl(s.url));
       tile.addEventListener("contextmenu", (e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, s); });
       return tile;
@@ -86,6 +92,7 @@ export function mount(container, ctx) {
   return {
     title: "New Tab",
     unmount() {
+      clearTimeout(enterTimer);
       offSettings();
       document.removeEventListener("pointerdown", onDocDown, true);
       document.removeEventListener("keydown", onKey);

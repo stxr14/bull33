@@ -2,9 +2,9 @@ import { el, icon } from "./dom.js";
 import { chipState } from "./tabs.js";
 
 const BUTTONS = [
-  { label: "Games", icon: "games", open: "stxry://games" },
-  { label: "Effects", icon: "effects", open: "stxry://effects" },
-  { label: "AI", icon: "ai", open: "stxry://ai" },
+  { label: "Games", icon: "gamepad-2", open: "stxry://games" },
+  { label: "Effects", icon: "audio-lines", open: "stxry://effects" },
+  { label: "AI", icon: "sparkles", open: "stxry://ai" },
   { label: "Settings", icon: "settings", action: "settings" },
 ];
 
@@ -28,8 +28,10 @@ export function createDock(ctx, shell) {
     const btn = el("button", "dock-btn", { type: "button", "aria-label": b.label });
     if (b.open) btn.setAttribute("data-open", b.open);
     if (b.action) btn.setAttribute("data-action", b.action);
-    btn.append(icon(b.icon, 20), el("span", "dock-label", { text: b.label }));
-    btn.addEventListener("click", () => { if (b.open) shell.openOrFocus(b.open); else openSettingsModal(ctx); });
+    btn.append(icon(b.icon, 18), el("span", "dock-label", { text: b.label }), el("i", "dock-dot"));
+    btn.addEventListener("click", () => {
+      btn.classList.remove("press"); void btn.offsetWidth; btn.classList.add("press"); if (b.open) shell.openOrFocus(b.open); else openSettingsModal(ctx); });
+    btn.addEventListener("animationend", () => btn.classList.remove("press"));
     group.append(btn);
   }
   dock.append(chip, group);
@@ -49,6 +51,10 @@ export function createDock(ctx, shell) {
       monitor = next;
       off = next.onChange(refresh);
       refresh();
+    },
+    // Marks the button whose page is showing in the active tab.
+    setActive(url) {
+      for (const b of group.children) b.classList.toggle("on", !!url && b.getAttribute("data-open") === url);
     },
     destroy() { off?.(); },
   };

@@ -23,7 +23,7 @@ export function openSettings(ctx, section = "appearance") {
   const brand = el("div", "sm-brand");
   brand.append(el("span", "sm-logo", { text: "stxry" }), el("span", "sm-title", { text: "SETTINGS" }));
   const closeBtn = el("button", "sm-close", { type: "button", "aria-label": "Close settings" });
-  closeBtn.append(icon("chevron", 20));
+  closeBtn.append(icon("x", 18));
   head.append(brand, closeBtn);
 
   const nav = el("nav", "sm-nav", { "aria-label": "Settings sections" });
@@ -52,6 +52,7 @@ export function openSettings(ctx, section = "appearance") {
     part = out.el ? out : { el: out };
     pane.replaceChildren(part.el);
     pane.scrollTop = 0;
+    pane.classList.remove("sm-fade"); void pane.offsetWidth; pane.classList.add("sm-fade");
   }
 
   // In-modal confirm dialog (window.confirm is unavailable to us and not themeable).
@@ -78,7 +79,13 @@ export function openSettings(ctx, section = "appearance") {
   function close() {
     document.removeEventListener("keydown", onKey, true);
     part?.destroy?.();
-    overlay.remove();
+    // Fade out, but drop the modal's classes now so selectors and focus only ever see a live modal.
+    overlay.setAttribute("class", "sm-overlay-gone");
+    card.setAttribute("class", "sm-gone");
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.setAttribute("inert", "");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) overlay.remove();
+    else setTimeout(() => overlay.remove(), 200);
     current = null;
     if (opener?.isConnected) opener.focus?.();
   }

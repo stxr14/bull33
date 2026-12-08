@@ -19,15 +19,15 @@ export async function mountShell(root, ctx) {
   const newBtn = el("button", "tab-new", { type: "button", "aria-label": "New tab", title: "New tab (Ctrl+T)" });
   newBtn.append(icon("plus", 16));
   const fsBtn = el("button", "tool tab-full", { type: "button", "aria-label": "Toggle fullscreen", title: "Fullscreen" });
-  fsBtn.append(icon("fullscreen", 16));
+  fsBtn.append(icon("maximize-2", 15));
   strip.append(tabsEl, newBtn, fsBtn);
 
   const bar = el("div", "toolbar");
-  const mk = (name, label) => { const b = el("button", "tool", { type: "button", "aria-label": label, title: label }); b.append(icon(name, 18)); return b; };
-  const backBtn = mk("back", "Back"), fwdBtn = mk("forward", "Forward"), reloadBtn = mk("reload", "Reload");
+  const mk = (name, label) => { const b = el("button", "tool", { type: "button", "aria-label": label, title: label }); b.append(icon(name, 17)); return b; };
+  const backBtn = mk("arrow-left", "Back"), fwdBtn = mk("arrow-right", "Forward"), reloadBtn = mk("rotate-cw", "Reload");
   const pill = el("div", "urlbar-wrap");
   const urlbar = el("input", "urlbar", { type: "text", placeholder: "Search or enter URL", spellcheck: "false", autocomplete: "off", autocapitalize: "off", "aria-label": "Address" });
-  pill.append(urlbar, icon("lock", 15));
+  pill.append(icon("lock", 14), urlbar, el("i", "urlbar-load"));
   bar.append(backBtn, fwdBtn, reloadBtn, pill);
 
   const views = el("div", "views");
@@ -40,18 +40,63 @@ export async function mountShell(root, ctx) {
   let active = null, nextId = 1;
   const scene = mountScene(sceneHost, ctx.settings);
 
-  function renderTabs() {
-    tabsEl.replaceChildren(...tabs.map((t) => {
-      const node = el("div", `tab${t === active ? " active" : ""}`, { role: "tab", "aria-selected": String(t === active), "data-id": String(t.id), title: t.title });
-      const close = el("button", "tab-close", { type: "button", "aria-label": `Close ${t.title}` });
-      close.append(icon("close", 12));
-      close.addEventListener("click", (e) => { e.stopPropagation(); shell.closeTab(t.id); });
-      node.append(icon("globe", 14), el("span", "tab-title", { text: t.title }), close);
-      node.addEventListener("click", () => shell.activate(t.id));
-      node.addEventListener("auxclick", (e) => { if (e.button === 1) shell.closeTab(t.id); });
-      return node;
-    }));
+  // Tabs are keyed DOM nodes so opening/closing can animate; the indicator slides under the active tab.
+  const tabNodes = new Map();
+  const indicator = el("i", "tab-ind");
+  tabsEl.append(indicator);
+  const motion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function placeIndicator() {
+    const node = active && tabNodes.get(active.id);
+    if (!node) { indicator.style.opacity = "0"; return; }
+    indicator.style.opacity = "1";
+    indicator.style.width = `${node.offsetWidth - 24}px`;
+    indicator.style.transform = `translateX(${node.offsetLeft + 12}px)`;
   }
+  function tabNode(t) {
+    const node = el("div", "tab", { role: "tab", "data-id": String(t.id) });
+    const close = el("button", "tab-close", { type: "button" });
+    close.append(icon("x", 13));
+    close.addEventListener("click", (e) => { e.stopPropagation(); shell.closeTab(t.id); });
+    node.append(icon("globe", 14), el("span", "tab-title"), close);
+    node.addEventListener("click", () => shell.activate(t.id));
+    node.addEventListener("auxclick", (e) => { if (e.button === 1) shell.closeTab(t.id); });
+    node.addEventListener("transitionend", (e) => { if (e.target === node) placeIndicator(); });
+    if (motion()) { node.classList.add("tab-enter"); requestAnimationFrame(() => requestAnimationFrame(() => node.classList.remove("tab-enter"))); }
+    return node;
+  }
+  function renderTabs() {
+    for (const [id, node] of tabNodes) {
+      if (tabs.some((t) => t.id === id)) continue;
+      tabNodes.delete(id);
+      // Leaving tabs stop being ".tab" right away so state and selectors only see live tabs.
+      node.setAttribute("class", "tab-ghost");
+      node.removeAttribute("role");
+      let gone = false;
+      const drop = () => { if (!gone) { gone = true; node.remove(); placeIndicator(); } };
+      if (!motion()) drop();
+      else {
+        requestAnimationFrame(() => node.classList.add("tab-leaving"));
+        node.addEventListener("transitionend", drop, { once: true });
+        setTimeout(drop, 260);
+      }
+    }
+    let prev = indicator;
+    for (const t of tabs) {
+      let node = tabNodes.get(t.id);
+      if (!node) { node = tabNode(t); tabNodes.set(t.id, node); }
+      if (prev.nextSibling !== node) prev.after(node);
+      prev = node;
+      node.classList.toggle("active", t === active);
+      node.setAttribute("aria-selected", String(t === active));
+      node.setAttribute("title", t.title);
+      node.querySelector(".tab-title").textContent = t.title;
+      node.querySelector(".tab-close").setAttribute("aria-label", `Close ${t.title}`);
+    }
+    requestAnimationFrame(placeIndicator);
+    syncLoading();
+    dock?.setActive(active?.url);
+  }
+  function syncLoading() { pill.classList.toggle("loading", !!active?.loading); }
   function syncUrlbar() {
     if (active && document.activeElement !== urlbar) urlbar.value = active.url === NEW_TAB ? "" : active.url;
   }
@@ -61,6 +106,7 @@ export async function mountShell(root, ctx) {
       view: el("div", "view hidden"),
       // Pages call these to report their own title/URL (e.g. the proxy frame navigating).
       setTitle(t) { tab.title = String(t ?? "").slice(0, 200) || titleFor(tab.url); renderTabs(); },
+      setLoading(v) { tab.loading = !!v; if (tab === active) syncLoading(); },
       setUrl(u) { tab.url = String(u ?? "").slice(0, 4000); if (tab === active && document.activeElement !== urlbar) urlbar.value = tab.url; },
     };
     views.append(tab.view);
@@ -72,7 +118,7 @@ export async function mountShell(root, ctx) {
     try { tab.page?.unmount?.(); } catch { /* page teardown must not break navigation */ }
     tab.page = null;
     tab.view.replaceChildren();
-    tab.url = url; tab.title = titleFor(url);
+    tab.url = url; tab.title = titleFor(url); tab.loading = false;
     renderTabs();
     if (tab === active) { urlbar.value = url === NEW_TAB ? "" : url; }
     let page;
@@ -99,7 +145,11 @@ export async function mountShell(root, ctx) {
       const tab = tabs.find((t) => t.id === id);
       if (!tab) return;
       active = tab;
-      for (const t of tabs) t.view.classList.toggle("hidden", t !== tab);
+      for (const t of tabs) {
+        const show = t === tab, was = !t.view.classList.contains("hidden");
+        t.view.classList.toggle("hidden", !show);
+        if (show && !was) { t.view.classList.remove("view-in"); void t.view.offsetWidth; t.view.classList.add("view-in"); }
+      }
       renderTabs(); syncUrlbar();
       if (document.activeElement === urlbar) urlbar.value = tab.url === NEW_TAB ? "" : tab.url;
     },
@@ -141,6 +191,12 @@ export async function mountShell(root, ctx) {
   fwdBtn.addEventListener("click", () => nav("forward"));
   reloadBtn.addEventListener("click", () => nav("reload"));
   newBtn.addEventListener("click", () => shell.open(NEW_TAB, { newTab: true }));
+  const onFs = () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.replaceChildren(icon(on ? "minimize-2" : "maximize-2", 15));
+    fsBtn.setAttribute("title", on ? "Exit fullscreen" : "Fullscreen");
+  };
+  document.addEventListener("fullscreenchange", onFs);
   fsBtn.addEventListener("click", () => {
     try {
       if (document.fullscreenElement) document.exitFullscreen();
@@ -153,7 +209,7 @@ export async function mountShell(root, ctx) {
   });
   urlbar.addEventListener("focus", () => urlbar.select());
 
-  const cleanups = [];
+  const cleanups = [() => document.removeEventListener("fullscreenchange", onFs)];
   const onKey = (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -165,6 +221,8 @@ export async function mountShell(root, ctx) {
     else if (e.key === "Tab") { e.preventDefault(); const id = cycle(tabs.map((t) => t.id), active?.id, e.shiftKey ? -1 : 1); if (id != null) shell.activate(id); }
   };
   document.addEventListener("keydown", onKey);
+  addEventListener("resize", placeIndicator);
+  cleanups.push(() => removeEventListener("resize", placeIndicator));
   cleanups.push(() => document.removeEventListener("keydown", onKey));
 
   // Prevent Close + Disguise follow the settings live

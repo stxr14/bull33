@@ -1,15 +1,40 @@
 import { describe, it, expect } from "vitest";
-import { ICONS, icon } from "../../app/ui/icons.js";
-import { DEFAULTS } from "../../app/lib/settings.js";
+import { LUCIDE, icon, siteHost, faviconUrl, fallbackBadge, BADGE_COLORS } from "../../app/ui/icons.js";
 
-describe("icons", () => {
-  it("has a glyph for every default shortcut and a globe", () => {
-    for (const s of DEFAULTS.shortcuts) expect(ICONS[s.icon], s.icon).toBeTruthy();
-    expect(ICONS.globe).toBeTruthy();
+const NEEDED = "arrow-left arrow-right rotate-cw lock maximize-2 minimize-2 plus x globe search gamepad-2 audio-lines sparkles settings chevron-down music volume-2 upload trash-2 refresh-cw external-link log-in square".split(" ");
+
+describe("lucide icons", () => {
+  it("has every UI icon the app uses", () => {
+    for (const n of NEEDED) expect(LUCIDE[n], n).toBeTruthy();
   });
-  it("returns well-formed 24x24 svg and falls back to globe", () => {
-    expect(icon("music")).toMatch(/^<svg [^>]*viewBox="0 0 24 24"/);
-    expect(icon("nope")).toBe(ICONS.globe);
-    expect(icon("__proto__")).toBe(ICONS.globe);
+  it("renders a 24x24 stroked svg and falls back to globe", () => {
+    const m = icon("music");
+    expect(m).toMatch(/^<svg [^>]*viewBox="0 0 24 24"/);
+    expect(m).toContain('stroke="currentColor"');
+    expect(m).toContain('stroke-width="1.75"');
+    expect(m).toContain('fill="none"');
+    expect(icon("nope")).toBe(icon("globe"));
+    expect(icon("__proto__")).toBe(icon("globe"));
+  });
+});
+
+describe("site icons", () => {
+  it("extracts the hostname without www", () => {
+    expect(siteHost("https://www.youtube.com")).toBe("youtube.com");
+    expect(siteHost("https://music.youtube.com/watch?v=1")).toBe("music.youtube.com");
+    expect(siteHost("https://WWW.Twitch.tv/")).toBe("twitch.tv");
+    expect(siteHost("not a url")).toBe("");
+  });
+  it("builds the DuckDuckGo favicon URL", () => {
+    expect(faviconUrl("https://www.youtube.com")).toBe("https://icons.duckduckgo.com/ip3/youtube.com.ico");
+    expect(faviconUrl("nope")).toBe("");
+  });
+  it("gives a stable first-letter badge in the blue palette", () => {
+    const a = fallbackBadge("Kick", "https://kick.com");
+    expect(a.letter).toBe("K");
+    expect(BADGE_COLORS).toContain(a.color);
+    expect(fallbackBadge("other", "https://kick.com").color).toBe(a.color);
+    expect(fallbackBadge(" discord", "https://discord.com/app").letter).toBe("D");
+    expect(fallbackBadge("", "bad").letter).toBe("?");
   });
 });

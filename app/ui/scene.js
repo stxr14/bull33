@@ -137,14 +137,14 @@ export function mountScene(container, settings) {
     const groundTop = s.theme === "christmas" ? h * 0.88 : h;
     const R = clamp(Math.min(w, h) * 0.11, 34, 110), mx = w - R * 1.9, my = R * 1.9;
     stars = [];
-    const n = Math.round((w * h) / 6000);
+    const n = Math.round((w * h) / 8600); // ~30% sparser than before
     for (let i = 0; i < n; i++) {
       const x = r() * w, y = r() * (groundTop - 6);
       if (Math.hypot(x - mx, y - my) < R * 1.15) continue;
       stars.push({ x, y, r: r() < 0.06 ? 1.5 + r() * 0.6 : 0.4 + r() * 0.9, ph: r() * 6.28, sp: 0.6 + r() * 2.2 });
     }
     snow = [];
-    if (s.theme === "christmas") for (let i = 0, c = Math.round((w * h) / 9000); i < c; i++) snow.push({ x: r() * w, y: r() * h, r: 0.8 + r() * 2, v: 14 + r() * 26, ph: r() * 6.28, sw: 8 + r() * 14 });
+    if (s.theme === "christmas") for (let i = 0, c = Math.round((w * h) / 15000); i < c; i++) snow.push({ x: r() * w, y: r() * h, r: 0.8 + r() * 1.8, v: 8 + r() * 14, ph: r() * 6.28, sw: 8 + r() * 14 });
     orbs = [];
     if (s.theme === "orbs") {
       for (let i = 0; i < 6; i++) orbs.push({ x: r() * w, y: r() * h, r: (140 + r() * 180) * u, a: 0.1 + r() * 0.1, ph: r() * 6.28, sp: 0.05 + r() * 0.07, big: true });
@@ -222,7 +222,7 @@ export function mountScene(container, settings) {
     for (const f of snow) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } }
     shoots = shoots.filter((x) => clock - x.t0 < x.life);
     if (s.shootingStars && s.theme !== "orbs" && clock >= nextShoot) {
-      nextShoot = clock + 4 + Math.random() * 5;
+      nextShoot = clock + 6 + Math.random() * 8; // every 6-14 s
       const dir = Math.random() < 0.5 ? 1 : -1, a = 0.45 + Math.random() * 0.35;
       shoots.push({ x: w * (0.1 + Math.random() * 0.8), y: Math.random() * h * 0.35, dx: Math.cos(a) * dir, dy: Math.sin(a), speed: 650 * u + 150, len: 150 * u + 40, life: 0.9, t0: clock });
     }

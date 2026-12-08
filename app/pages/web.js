@@ -1,8 +1,15 @@
-import { el } from "../ui/dom.js";
+import { el, icon } from "../ui/dom.js";
 import { titleFor, isHttpUrl, serverChangeAction } from "../ui/tabs.js";
 
 const READY_TIMEOUT_MS = 10_000;
 const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
+
+// Button with a leading Lucide icon; the accessible name stays the label text.
+function btnI(name, text, cls) {
+  const b = el("button", `${cls} btn-i`, { type: "button" });
+  b.append(icon(name, 15), el("span", "", { text }));
+  return b;
+}
 
 // Web page view: shows a URL through the proxy frame, or a "Proxy offline" panel when no server is usable.
 export function mount(container, ctx, tab) {
@@ -13,7 +20,8 @@ export function mount(container, ctx, tab) {
 
   const startUrl = () => tab.url;
   const clearTimers = () => { clearTimeout(readyTimer); readyTimer = 0; };
-  const dropFrame = () => { clearTimers(); frame?.remove(); frame = null; frameBase = null; };
+  const loading = (v) => tab.setLoading?.(v);
+  const dropFrame = () => { clearTimers(); loading(false); frame?.remove(); frame = null; frameBase = null; };
   const dropFocus = () => { if (focusHandler) { removeEventListener("focus", focusHandler); focusHandler = null; } };
 
   function post(type, extra) {
@@ -27,6 +35,7 @@ export function mount(container, ctx, tab) {
     mode = "frame"; frameBase = base;
     frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write", title: tab.title || "Page" });
     wrap.append(frame);
+    loading(true);
     const failed = frame;
     const fail = () => {
       if (destroyed || frame !== failed) return;
@@ -44,7 +53,10 @@ export function mount(container, ctx, tab) {
     const needsLogin = !servers?.current && !!loginRes;
     const safe = isHttpUrl(startUrl());
     const box = el("div", "web-fallback");
+    const badge = el("div", "web-fb-badge");
+    badge.append(icon("globe", 26));
     box.append(
+      badge,
       el("strong", "web-fb-title", { text: titleFor(startUrl()) }),
       el("div", "web-fb-url", { text: startUrl() }),
       el("div", "web-fb-msg", { text: servers ? (needsLogin ? "Sign in to your proxy" : "Proxy offline") : "Proxy is still starting" }),
@@ -52,7 +64,7 @@ export function mount(container, ctx, tab) {
     const row = el("div", "web-fb-actions");
     if (!safe) { box.append(row); wrap.append(box); return; }
     if (needsLogin) {
-      const b = el("button", "btn btn-primary", { type: "button", text: "Sign in" });
+      const b = btnI("log-in", "Sign in", "btn btn-primary");
       b.addEventListener("click", () => {
         window.open(`${loginRes.base.replace(/\/$/, "")}/health`, "_blank", "noopener");
         dropFocus();
@@ -62,13 +74,13 @@ export function mount(container, ctx, tab) {
       row.append(b);
     }
     if (servers?.current) {
-      const retry = el("button", "btn btn-primary", { type: "button", text: "Retry" });
+      const retry = btnI("rotate-cw", "Retry", "btn btn-primary");
       retry.addEventListener("click", () => render());
       row.append(retry);
     }
-    const open = el("button", "btn", { type: "button", text: "Open in new tab" });
+    const open = btnI("external-link", "Open in new tab", "btn");
     open.addEventListener("click", () => { if (isHttpUrl(startUrl())) window.open(startUrl(), "_blank", "noopener"); });
-    const check = el("button", "btn", { type: "button", text: "Check servers" });
+    const check = btnI("refresh-cw", "Check servers", "btn");
     check.disabled = !servers;
     check.addEventListener("click", () => recheck());
     row.append(open, check);
@@ -91,9 +103,9 @@ export function mount(container, ctx, tab) {
     if (!frame || e.source !== frame.contentWindow || e.origin !== originOf(frameBase)) return;
     const d = e.data;
     if (!d || typeof d.type !== "string") return;
-    if (d.type === "stxry:ready") clearTimers();
+    if (d.type === "stxry:ready") { clearTimers(); loading(false); }
     else if (d.type === "stxry:nav" && typeof d.url === "string" && /^https?:\/\//i.test(d.url)) {
-      clearTimers();
+      clearTimers(); loading(false);
       tab.setUrl(d.url);
       tab.setTitle(typeof d.title === "string" && d.title.trim() ? d.title.trim() : titleFor(d.url));
     }

@@ -1,23 +1,59 @@
-// Shortcut glyphs: original, generic drawings in one light-blue/white palette (24x24). Not brand logos.
-const INK = "#bfe3ff", SOFT = "#ffffff";
-const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+// UI icons: Lucide (https://lucide.dev, ISC licence, see THIRD_PARTY_NOTICES.md).
+// Fixed path data copied from lucide-static; never built from settings text.
+export const LUCIDE = Object.freeze({
+  "arrow-left": '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  "rotate-cw": '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  "lock": '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  "maximize-2": '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+  "minimize-2": '<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>',
+  "plus": '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  "x": '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  "globe": '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  "search": '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  "gamepad-2": '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"/>',
+  "audio-lines": '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
+  "sparkles": '<path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>',
+  "settings": '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  "chevron-down": '<path d="m6 9 6 6 6-6"/>',
+  "music": '<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>',
+  "volume-2": '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+  "upload": '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  "trash-2": '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  "refresh-cw": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  "external-link": '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  "log-in": '<path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>',
+  "square": '<rect width="18" height="18" x="3" y="3" rx="2"/>',
+});
+export const ICONS = LUCIDE;
 
-export const ICONS = {
-  youtube: svg(`<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="${SOFT}" stroke="${SOFT}"/>`),
-  tiktok: svg(`<path d="M10 17.5a3 3 0 1 1-3-3"/><path d="M13 4v11.5a3 3 0 0 1-3 3"/><path d="M13 4c.3 2.3 1.8 3.8 4.5 4"/>`),
-  geforce: svg(`<rect x="3" y="4.5" width="18" height="11" rx="2"/><path d="M9 20h6M12 15.5V20"/><path d="M10.5 8.5l4 2-4 2z" fill="${SOFT}" stroke="${SOFT}"/>`),
-  roblox: svg(`<rect x="5.5" y="5.5" width="13" height="13" rx="2.5" transform="rotate(14 12 12)"/><rect x="10" y="10" width="4" height="4" rx=".8" fill="${SOFT}" stroke="${SOFT}" transform="rotate(14 12 12)"/>`),
-  gd: svg(`<rect x="4.5" y="4.5" width="15" height="15" rx="2.5"/><path d="M8 16l3-3.5 2 2 3-5" /><circle cx="8.5" cy="8.5" r="1" fill="${SOFT}" stroke="${SOFT}"/>`),
-  kick: svg(`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M10 9v6M10 12l4-3M10 12l4 3" stroke="${SOFT}"/>`),
-  twitch: svg(`<path d="M5 4h15v10l-4 4h-4l-3 3v-3H5z"/><path d="M12 8v4M16 8v4" stroke="${SOFT}"/>`),
-  snapchat: svg(`<path d="M12 4c-3 0-4.5 2.2-4.5 5v2.5L5 14c1.2.8 2.2 1 3 1 .4 1.5 1.6 2.5 4 2.5s3.6-1 4-2.5c.8 0 1.8-.2 3-1l-2.5-2.5V9c0-2.8-1.5-5-4.5-5z" fill="rgba(255,255,255,.12)"/>`),
-  instagram: svg(`<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.8" cy="7.2" r=".9" fill="${SOFT}" stroke="${SOFT}"/>`),
-  discord: svg(`<path d="M5 6.5C5 5.7 5.7 5 6.5 5h11c.8 0 1.5.7 1.5 1.5v8c0 .8-.7 1.5-1.5 1.5H12l-4 3.5V16H6.5C5.7 16 5 15.3 5 14.5z"/><circle cx="9.5" cy="10.5" r="1" fill="${SOFT}" stroke="${SOFT}"/><circle cx="14.5" cy="10.5" r="1" fill="${SOFT}" stroke="${SOFT}"/>`),
-  music: svg(`<path d="M9 17.5V6l10-2v11.5"/><circle cx="6.8" cy="17.5" r="2.5" fill="rgba(255,255,255,.12)"/><circle cx="16.8" cy="15.5" r="2.5" fill="rgba(255,255,255,.12)"/>`),
-  globe: svg(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3.2 3 3.2 15 0 18c-3.2-3-3.2-15 0-18z"/>`),
-};
+const SVG_NS = "http://www.w3.org/2000/svg";
 
-// Returns the SVG markup for a named icon, or the globe when the name is unknown.
-export function icon(name) {
-  return Object.hasOwn(ICONS, name) ? ICONS[name] : ICONS.globe;
+// Full SVG markup for a Lucide icon (unknown names fall back to the globe).
+export function icon(name, size = 24) {
+  const body = Object.hasOwn(LUCIDE, name) ? LUCIDE[name] : LUCIDE.globe;
+  return `<svg xmlns="${SVG_NS}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}
+
+// Hostname of a shortcut URL without a leading "www.", or "" when the URL is unusable.
+export function siteHost(url) {
+  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
+}
+
+// The site's real favicon, served by DuckDuckGo's icon service.
+export function faviconUrl(url) {
+  const host = siteHost(url);
+  return host ? `https://icons.duckduckgo.com/ip3/${host}.ico` : "";
+}
+
+// Blue palette for letter badges shown when a favicon can't load.
+export const BADGE_COLORS = Object.freeze(["#1e5fae", "#2a74c9", "#1b4f8f", "#3a86d6", "#24619e", "#2d6fb8", "#174a85", "#3479c2"]);
+
+// Letter + colour for a fallback badge; the colour is a stable hash of the hostname.
+export function fallbackBadge(name, url) {
+  const host = siteHost(url) || String(name ?? "").toLowerCase();
+  let h = 0;
+  for (const ch of host) h = (Math.imul(h, 31) + ch.codePointAt(0)) >>> 0;
+  const letter = (String(name ?? "").trim()[0] || host[0] || "?").toUpperCase();
+  return { letter, color: BADGE_COLORS[h % BADGE_COLORS.length] };
 }

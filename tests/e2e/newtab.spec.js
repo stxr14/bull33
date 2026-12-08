@@ -8,7 +8,7 @@ const urlValue = (page) => page.locator(".urlbar").evaluate((e) => e.value);
 async function ready(page) {
   await page.goto("/index.svg");
   await expect(page.locator(".shell")).toBeVisible({ timeout: 15000 });
-  await expect(page.locator(".nt-name")).toHaveText("stxr14");
+  await expect(page.locator(".nt-name")).toHaveText("stxry browser");
 }
 
 test("new tab shows wordmark, search and 11 tiles; search navigates", async ({ page }) => {
