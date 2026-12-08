@@ -11,14 +11,19 @@ async function ready(page) {
 test("tiles use real favicons with a letter-badge fallback", async ({ page }) => {
   // Serve one favicon and fail another so both paths run without the network.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGNkYPhfz0AEYBxVSF+FIAIAANQjAV8sdh6aAAAAAElFTkSuQmCC", "base64");
-  await page.route(/icons\.duckduckgo\.com/, (route) => /youtube\.com\.ico$/.test(route.request().url())
-    ? route.fulfill({ status: 200, contentType: "image/png", body: png })
-    : route.abort());
+  await page.route(/icons\.duckduckgo\.com/, (route) => {
+    const url = route.request().url();
+    if (/www\.youtube\.com\.ico$/.test(url)) return route.fulfill({ status: 200, contentType: "image/png", body: png });
+    // a 404 placeholder image that CORS lets us inspect: must become a letter badge
+    if (/www\.instagram\.com\.ico$/.test(url)) return route.fulfill({ status: 404, contentType: "image/png", body: png, headers: { "access-control-allow-origin": "*" } });
+    return route.abort();
+  });
   await ready(page);
   const first = page.locator(".nt-tile").first();
-  await expect(first.locator("img.nt-fav")).toHaveAttribute("src", "https://icons.duckduckgo.com/ip3/youtube.com.ico");
+  await expect(first.locator("img.nt-fav")).toHaveAttribute("src", "https://icons.duckduckgo.com/ip3/www.youtube.com.ico");
   await expect(first.locator("img.nt-fav")).toHaveAttribute("referrerpolicy", "no-referrer");
   await expect(page.locator(".nt-tile").nth(1).locator(".nt-badge")).toHaveText("T");
+  await expect(page.locator('.nt-tile[title="Instagram"] .nt-badge')).toHaveText("I");
   expect(await page.locator("text=stxr14").count()).toBe(0);
 });
 

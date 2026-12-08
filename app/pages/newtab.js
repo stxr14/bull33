@@ -17,6 +17,10 @@ function siteFace(s) {
   img.addEventListener("error", badge, { once: true });
   img.addEventListener("load", () => { if (img.naturalWidth <= 1) badge(); else face.classList.add("loaded"); }, { once: true });
   face.append(img);
+  // DuckDuckGo answers unknown hosts with a 404 placeholder image; when CORS lets us see the status, show the badge instead.
+  fetch(src, { mode: "cors", referrerPolicy: "no-referrer" })
+    .then((res) => { if (!res.ok) badge(); })
+    .catch(() => { /* CORS blocked: keep the plain <img> behaviour */ });
   return face;
 }
 

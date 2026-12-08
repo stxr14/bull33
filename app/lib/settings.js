@@ -12,7 +12,7 @@ export const DEFAULTS = Object.freeze({
     { name: "TikTok", url: "https://www.tiktok.com", icon: "tiktok" },
     { name: "GeForce Now", url: "https://play.geforcenow.com", icon: "geforce" },
     { name: "Roblox", url: "https://www.roblox.com", icon: "roblox" },
-    { name: "Geometry Dash", url: "https://geometrydash.io", icon: "gd" },
+    { name: "Geometry Dash", url: "https://www.geometrydash.com/", icon: "gd" },
     { name: "Kick", url: "https://kick.com", icon: "kick" },
     { name: "Twitch", url: "https://www.twitch.tv", icon: "twitch" },
     { name: "Snapchat", url: "https://web.snapchat.com", icon: "snapchat" },

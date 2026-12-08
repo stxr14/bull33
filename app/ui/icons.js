@@ -35,9 +35,9 @@ export function icon(name, size = 24) {
   return `<svg xmlns="${SVG_NS}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
-// Hostname of a shortcut URL without a leading "www.", or "" when the URL is unusable.
+// Hostname of a shortcut URL exactly as written (www. kept), or "" when the URL is unusable.
 export function siteHost(url) {
-  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; }
+  try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
 }
 
 // The site's real favicon, served by DuckDuckGo's icon service.

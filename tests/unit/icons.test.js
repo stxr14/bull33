@@ -19,14 +19,15 @@ describe("lucide icons", () => {
 });
 
 describe("site icons", () => {
-  it("extracts the hostname without www", () => {
-    expect(siteHost("https://www.youtube.com")).toBe("youtube.com");
+  it("extracts the hostname as written", () => {
+    expect(siteHost("https://www.youtube.com")).toBe("www.youtube.com");
     expect(siteHost("https://music.youtube.com/watch?v=1")).toBe("music.youtube.com");
-    expect(siteHost("https://WWW.Twitch.tv/")).toBe("twitch.tv");
+    expect(siteHost("https://WWW.Twitch.tv/")).toBe("www.twitch.tv");
+    expect(siteHost("https://kick.com")).toBe("kick.com");
     expect(siteHost("not a url")).toBe("");
   });
   it("builds the DuckDuckGo favicon URL", () => {
-    expect(faviconUrl("https://www.youtube.com")).toBe("https://icons.duckduckgo.com/ip3/youtube.com.ico");
+    expect(faviconUrl("https://www.youtube.com")).toBe("https://icons.duckduckgo.com/ip3/www.youtube.com.ico");
     expect(faviconUrl("nope")).toBe("");
   });
   it("gives a stable first-letter badge in the blue palette", () => {
