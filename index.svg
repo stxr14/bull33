@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+  <title>stxry browser</title>
+  <meta xmlns="http://www.w3.org/1999/xhtml" name="viewport" content="width=device-width, initial-scale=1"/>
+  <foreignObject width="100%" height="100%">
+    <div xmlns="http://www.w3.org/1999/xhtml" id="stxry" class="stxry-root">
+      <noscript>stxry browser needs JavaScript.</noscript>
+    </div>
+  </foreignObject>
+  <script><![CDATA[
+    (function () {
+      var base = new URL("./", document.baseURI || location.href).href;
+      var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
+      css.rel = "stylesheet"; css.href = base + "app/theme.css";
+      document.getElementById("stxry").appendChild(css);
+      import(base + "app/main.js").then(function (m) { m.start(document.getElementById("stxry"), base); })
+        .catch(function (e) { document.getElementById("stxry").textContent = "stxry failed to load: " + e.message; });
+    })();
+  ]]></script>
+</svg>
