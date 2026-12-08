@@ -41,13 +41,13 @@ const RULES = {
 
 function validate(patch) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) return false;
-  return Object.entries(patch).every(([k, v]) => RULES[k] && RULES[k](v));
+  return Object.entries(patch).every(([k, v]) => Object.hasOwn(RULES, k) && RULES[k](v));
 }
 
 export function loadSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    const good = Object.fromEntries(Object.entries(stored).filter(([k, v]) => RULES[k]?.(v)));
+    const good = Object.fromEntries(Object.entries(stored).filter(([k, v]) => Object.hasOwn(RULES, k) && RULES[k](v)));
     return { ...clone(DEFAULTS), ...good };
   } catch { return clone(DEFAULTS); }
 }

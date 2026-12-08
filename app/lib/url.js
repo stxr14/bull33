@@ -26,7 +26,7 @@ export function toNavigation(input, engine) {
     } catch { return search(text, engine); }
   }
   if (!/\s/.test(text) && HOST.test(text) && !IP.test(text)) {
-    return { kind: "web", url: new URL(`https://${text}`).href };
+    try { return { kind: "web", url: new URL(`https://${text}`).href }; } catch { return search(text, engine); }
   }
   return search(text, engine);
 }

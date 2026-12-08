@@ -30,3 +30,17 @@ describe("toNavigation", () => {
     expect(toNavigation("   ", "google")).toEqual({ kind: "internal", url: "stxry://newtab" });
   });
 });
+
+describe("toNavigation edge cases", () => {
+  test("out-of-range port falls back to search instead of throwing", () => {
+    const nav = toNavigation("example.com:99999", "google");
+    expect(nav.kind).toBe("web");
+    expect(nav.url).toContain("google.com/search?q=");
+  });
+  test("https localhost path is a search", () => {
+    expect(toNavigation("https://localhost/x", "google").url).toContain("google.com/search");
+  });
+  test("http 127.0.0.1 is a search", () => {
+    expect(toNavigation("http://127.0.0.1", "google").url).toContain("google.com/search");
+  });
+});
