@@ -159,6 +159,17 @@ describe("ServerMonitor races", () => {
     expect(getBases).toHaveBeenCalledTimes(2);
   });
 
+  test("check() during a round after the bases changed reruns once and includes the new base", async () => {
+    let bases = ["https://a.example"];
+    monitor = new ServerMonitor(() => bases, { fetchImpl: fakeFetch({ "a.example": { delay: 20 }, "b.example": {} }), wsImpl: goodWs() });
+    const round = monitor.check();
+    bases = ["https://a.example", "https://b.example"];
+    monitor.check();
+    monitor.check();
+    await round;
+    expect(monitor.results.map((r) => r.base).sort()).toEqual(["https://a.example", "https://b.example"]);
+  });
+
   test("no notification after stop()", async () => {
     monitor = new ServerMonitor(() => ["https://a.example"], { fetchImpl: fakeFetch({ "a.example": { delay: 20 } }), wsImpl: goodWs() });
     const listener = vi.fn();

@@ -41,6 +41,10 @@ export function renderPrxy(ctx) {
   addRow.append(input, button("Add", add, "btn-primary"));
 
 
+  const headBox = el("div");
+  const listBox = el("div");
+  root.append(section("Prxy", headBox, listBox, addRow, msg.el)); // built once so the add input keeps focus and text
+
   function draw() {
     const servers = ctx.settings.servers;
     const results = new Map((ctx.servers?.results ?? []).map((r) => [normaliseServer(r.base), r]));
@@ -70,10 +74,21 @@ export function renderPrxy(ctx) {
     re.disabled = checking || !ctx.servers;
     head.append(re);
 
-    root.replaceChildren(section("Prxy", head, list, addRow, msg.el));
+    headBox.replaceChildren(head);
+    listBox.replaceChildren(list);
   }
 
   draw();
-  off = ctx.servers?.onChange?.(draw) ?? null;
-  return { el: root, destroy() { off?.(); } };
+  // The monitor may not exist yet when the modal opens (early boot); poll briefly until it does.
+  let poll = null;
+  const subscribe = () => { off?.(); off = ctx.servers?.onChange?.(draw) ?? null; };
+  if (ctx.servers) subscribe();
+  else {
+    const t0 = Date.now();
+    poll = setInterval(() => {
+      if (ctx.servers) { clearInterval(poll); poll = null; subscribe(); draw(); }
+      else if (Date.now() - t0 > 10_000) { clearInterval(poll); poll = null; }
+    }, 500);
+  }
+  return { el: root, destroy() { off?.(); if (poll) clearInterval(poll); } };
 }

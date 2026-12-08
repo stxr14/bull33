@@ -1,7 +1,7 @@
 import { el } from "../dom.js";
 import { saveSettings, exportSettings, importSettings, resetSettings } from "../../lib/settings.js";
 import { checkShortcut, MAX_SHORTCUTS } from "../../lib/settings-ui.js";
-import { row, section, select, textInput, button, message } from "./controls.js";
+import { row, section, select, textInput, button, message, SAVE_FAILED } from "./controls.js";
 
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -19,7 +19,7 @@ export function renderAdvanced(ctx, api, notice) {
   // Shortcuts: each row saves on edit when valid; invalid edits show the error and are not stored.
   const list = el("div", "sm-shortcuts");
   const saveList = (next) => {
-    try { saveSettings({ shortcuts: next }); return true; } catch { scMsg.error("Could not save shortcuts"); return false; }
+    try { saveSettings({ shortcuts: next }); return true; } catch { scMsg.error("Couldn't save shortcuts"); return false; }
   };
   const drawList = () => {
     const items = ctx.settings.shortcuts;
@@ -58,6 +58,7 @@ export function renderAdvanced(ctx, api, notice) {
   file.addEventListener("change", async () => {
     const f = file.files?.[0];
     if (!f) return;
+    if (f.size > 256 * 1024) { msg.error("File too large"); file.value = ""; return; }
     try {
       importSettings(await f.text());
       ctx.servers?.check?.();
@@ -82,7 +83,7 @@ export function renderAdvanced(ctx, api, notice) {
   );
 
   return section("Advanced",
-    row("Search engine", select("Search engine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave"]], s.engine, (v) => saveSettings({ engine: v }))),
+    row("Search engine", select("Search engine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave"]], s.engine, (v) => { msg.clear(); saveSettings({ engine: v }); }, () => msg.error(SAVE_FAILED))),
     el("h4", "sm-sub", { text: "Shortcuts" }), list, addRow, scMsg.el,
     el("h4", "sm-sub", { text: "Data" }), actions, msg.el,
   );

@@ -76,6 +76,7 @@ export class ServerMonitor {
     this.timer = null;
     this.inFlight = null;     // promise for the round in progress; check() calls coalesce onto it
     this.seq = 0;             // id of the newest round; older rounds' results are dropped
+    this.roundKey = "";       // normalised base list the round in flight started with
     this.rerunQueued = false; // set by reportFailure() during a round; runs at most one extra round
     this.stopped = false;
   }
@@ -83,6 +84,8 @@ export class ServerMonitor {
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
 
   check() {
+    // A round in flight probed the old list; if the bases changed since, queue one rerun so new servers get checked.
+    if (this.inFlight && this.listKey() !== this.roundKey) this.rerunQueued = true;
     if (!this.inFlight) {
       const p = this.run().finally(() => { if (this.inFlight === p) this.inFlight = null; });
       this.inFlight = p;
@@ -90,10 +93,14 @@ export class ServerMonitor {
     return this.inFlight;
   }
 
+  listKey() { return JSON.stringify([...new Set(this.getBases().map(normaliseBase).filter(Boolean))]); }
+
   async run() {
     const id = ++this.seq;
     this.rerunQueued = false;
-    const { best, results } = await pickServer(this.getBases(), this.opts);
+    const bases = this.getBases();
+    this.roundKey = JSON.stringify([...new Set(bases.map(normaliseBase).filter(Boolean))]);
+    const { best, results } = await pickServer(bases, this.opts);
     if (id !== this.seq) return this.current; // a newer round started (or stop() ran); this result is stale
     const changed = best?.base !== this.current?.base;
     this.current = best;

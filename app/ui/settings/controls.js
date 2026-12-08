@@ -18,18 +18,21 @@ export function section(title, ...children) {
   return s;
 }
 
-export function toggle(label, value, onChange) {
+export const SAVE_FAILED = "Couldn't save";
+
+// onChange may throw (e.g. a failed save): the switch reverts and onError (if any) runs.
+export function toggle(label, value, onChange, onError) {
   const b = el("button", "sm-toggle", { type: "button", role: "switch", "aria-label": label, "aria-checked": String(!!value) });
   b.append(el("i", "sm-knob"));
   b.addEventListener("click", () => {
     const next = b.getAttribute("aria-checked") !== "true";
     b.setAttribute("aria-checked", String(next));
-    onChange(next);
+    try { onChange(next); } catch { b.setAttribute("aria-checked", String(!next)); onError?.(); }
   });
   return b;
 }
 
-export function select(label, options, value, onChange) {
+export function select(label, options, value, onChange, onError) {
   const wrap = el("span", "sm-select");
   const s = el("select", "", { "aria-label": label });
   for (const [v, text] of options) {
@@ -38,7 +41,10 @@ export function select(label, options, value, onChange) {
     s.append(o);
   }
   s.value = value;
-  s.addEventListener("change", () => onChange(s.value));
+  let last = value;
+  s.addEventListener("change", () => {
+    try { onChange(s.value); last = s.value; } catch { s.value = last; onError?.(); }
+  });
   wrap.append(s);
   return wrap;
 }
