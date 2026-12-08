@@ -1,2 +1,2 @@
 import { defineConfig } from "vitest/config";
-export default defineConfig({ test: { environment: "jsdom", include: ["tests/unit/**/*.test.js", "proxy/**/*.test.js"] } });
+export default defineConfig({ test: { environment: "jsdom", setupFiles: ["tests/unit/setup.js"], include: ["tests/unit/**/*.test.js", "proxy/**/*.test.js"] } });
