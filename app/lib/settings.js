@@ -10,7 +10,7 @@ const sc = (name, url) => ({ name, url, icon: "globe" });
 
 export const DEFAULTS = Object.freeze({
   version: SETTINGS_VERSION,
-  theme: "christmas", stars: true, shootingStars: true, bootScreen: true,
+  theme: "christmas", themeAuto: true, stars: true, shootingStars: true, bootScreen: true,
   accent: "sky", tileSize: "medium", tileLabels: true, showClock: false, clock24: false,
   animations: "full", uiScale: 100,
   aboutBlankCloak: false, blobCloak: false, preventClose: false,
@@ -59,6 +59,7 @@ export const isRestorableUrl = (v) => {
 const RULES = {
   version: (v) => Number.isInteger(v) && v >= 1 && v <= SETTINGS_VERSION,
   theme: (v) => THEMES.includes(v),
+  themeAuto: isBool,
   stars: isBool, shootingStars: isBool, bootScreen: isBool,
   accent: (v) => ACCENTS.includes(v),
   tileSize: oneOf("small", "medium", "large"),
@@ -89,6 +90,8 @@ export function migrate(stored) {
     if (OLD_DEFAULT_SHORTCUTS.some((old) => same(out.shortcuts, old))) delete out.shortcuts;
     out.version = 2;
   }
+  // Before themeAuto existed, only an untouched default theme should keep following the season.
+  if (!Object.hasOwn(out, "themeAuto")) out.themeAuto = out.theme === undefined || out.theme === "christmas";
   return out;
 }
 

@@ -1,4 +1,5 @@
 import { el, icon } from "./dom.js";
+import { christmasCountdown } from "../lib/seasonal.js";
 import { renderAppearance } from "./settings/appearance.js";
 import { renderPrivacy } from "./settings/privacy.js";
 import { renderPrxy } from "./settings/prxy.js";
@@ -30,7 +31,21 @@ export function openSettings(ctx, section = "appearance") {
   const pane = el("div", "sm-pane");
   const body = el("div", "sm-body");
   body.append(nav, pane);
-  card.append(head, body);
+  const xmas = el("div", "sm-xmas", { role: "timer", "aria-label": "Christmas countdown" });
+  const xmasIcon = el("span", "sm-xmas-icon");
+  xmasIcon.append(icon("gift", 15));
+  const xmasText = el("span", "sm-xmas-text");
+  xmas.append(xmasIcon, xmasText);
+  const p2 = (n) => String(n).padStart(2, "0");
+  function tickXmas() {
+    const c = christmasCountdown(new Date());
+    xmas.classList.toggle("sm-xmas-on", c.isChristmas);
+    if (c.isChristmas) xmasText.textContent = "Merry Christmas!";
+    else xmasText.textContent = `Christmas in ${c.days}d ${p2(c.hours)}h ${p2(c.minutes)}m ${p2(c.seconds)}s`;
+  }
+  tickXmas();
+  const xmasTimer = setInterval(tickXmas, 1000);
+  card.append(head, xmas, body);
   overlay.append(card);
 
   let active = null, part = null, confirmEl = null;
@@ -78,6 +93,7 @@ export function openSettings(ctx, section = "appearance") {
 
   function close() {
     document.removeEventListener("keydown", onKey, true);
+    clearInterval(xmasTimer);
     part?.destroy?.();
     // Fade out, but drop the modal's classes now so selectors and focus only ever see a live modal.
     overlay.setAttribute("class", "sm-overlay-gone");

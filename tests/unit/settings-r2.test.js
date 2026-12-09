@@ -30,7 +30,7 @@ describe("migration", () => {
   });
   test("migrate is pure and sets version", () => {
     const input = { shortcuts: OLD_DEFAULT_SHORTCUTS[1] };
-    expect(migrate(input)).toEqual({ version: 2 });
+    expect(migrate(input)).toEqual({ version: 2, themeAuto: true });
     expect(input.shortcuts).toBeDefined();
   });
   test("saving writes version 2", () => {

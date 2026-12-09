@@ -1,5 +1,6 @@
 import { el } from "./dom.js";
 import { THEMES, ACCENTS } from "../lib/settings.js";
+import { effectiveTheme } from "../lib/seasonal.js";
 import { clamp, shootingStars } from "./scenes/common.js";
 import christmas from "./scenes/christmas.js";
 import night from "./scenes/night.js";
@@ -16,7 +17,7 @@ const pick = (v, list, d) => (list.includes(v) ? v : d);
 
 // Mirrors appearance settings onto the root as data-* attributes the stylesheet keys off.
 export function applyTheme(root, s) {
-  root.setAttribute("data-theme", pick(s?.theme, THEMES, "christmas"));
+  root.setAttribute("data-theme", pick(effectiveTheme(s), THEMES, "christmas"));
   root.setAttribute("data-accent", pick(s?.accent, ACCENTS, "sky"));
   root.setAttribute("data-motion", pick(s?.animations, ["full", "reduced", "off"], "full"));
   root.setAttribute("data-scale", String(pick(s?.uiScale, [90, 100, 110], 100)));

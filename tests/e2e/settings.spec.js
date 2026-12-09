@@ -20,6 +20,24 @@ test("opens from dock; theme select changes root data-theme", async ({ page }) =
   await expect(page.locator(".sm-nav-item.active")).toHaveText("Appearance");
   await page.locator(".sm select").selectOption("night");
   await expect(page.locator(".stxry-root")).toHaveAttribute("data-theme", "night");
+  expect((await stored(page)).themeAuto).toBe(false);
+  await page.locator(".sm select").selectOption("auto");
+  expect((await stored(page)).themeAuto).toBe(true);
+  await expect(page.locator(".stxry-root")).toHaveAttribute("data-theme", /^(christmas|night)$/);
+});
+
+test("countdown banner shows in every section and stops when closed", async ({ page }, info) => {
+  await ready(page);
+  await openSettings(page);
+  const banner = page.locator(".sm-xmas");
+  await expect(banner).toContainText(/Christmas in \d+d \d\d?h \d\d?m \d\d?s|Merry Christmas!/);
+  if (info.project.name === "desktop") { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/r3-countdown.png` }); }
+  for (const name of ["Privacy", "Prxy", "Advanced"]) {
+    await page.locator(".sm-nav-item", { hasText: name }).click();
+    await expect(banner).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sm")).toHaveCount(0);
 });
 
 test("stars toggle persists across reload", async ({ page }) => {

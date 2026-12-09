@@ -206,6 +206,12 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .sm-title { font-size: 9px; letter-spacing: 3px; color: var(--muted); margin-top: 2px; }
 .sm-close { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--muted); }
 .sm-close:hover { background: rgba(var(--accent-rgb), 0.14); color: var(--text); }
+.sm-xmas { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 16px; font-size: 12px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--text); background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.04), rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.04)); border-bottom: 1px solid var(--glass-border); }
+.sm-xmas-icon { display: inline-flex; color: var(--accent); }
+.sm-xmas-on .sm-xmas-icon { animation: xmas-sparkle 1.6s ease-in-out infinite; }
+.sm-xmas-on .sm-xmas-text { background: linear-gradient(90deg, var(--accent), #fff, var(--accent)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: xmas-shine 3s linear infinite; }
+@keyframes xmas-sparkle { 0%, 100% { transform: scale(1) rotate(0); opacity: .85; } 50% { transform: scale(1.25) rotate(12deg); opacity: 1; filter: drop-shadow(0 0 5px var(--accent)); } }
+@keyframes xmas-shine { to { background-position: -200% 0; } }
 .sm-body { flex: 1; min-height: 0; display: flex; }
 .sm-nav { flex: none; width: 170px; padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--glass-border); }
 .sm-nav-item { position: relative; text-align: left; padding: 9px 12px 9px 16px; border-radius: 9px; color: var(--muted); }

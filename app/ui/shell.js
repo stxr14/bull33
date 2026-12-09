@@ -4,6 +4,7 @@ import { createDevtoolsLock } from "../lib/devtools.js";
 import { promptText, silentAnswer, permissionMemory } from "../lib/security.js";
 import { securityPrompt } from "./prompt.js";
 import { toNavigation } from "../lib/url.js";
+import { effectiveTheme, msToNextMidnight } from "../lib/seasonal.js";
 import { mountScene, applyTheme } from "./scene.js";
 import { loadPage } from "./router.js";
 import { createDock } from "./dock.js";
@@ -242,9 +243,11 @@ export async function mountShell(root, ctx) {
   // Prevent Close + Disguise follow the settings live
   const beforeUnload = (e) => { e.preventDefault(); e.returnValue = ""; };
   let guarded = false, iconLink = null;
+  let lastSettings = ctx.settings, dayTimer = 0;
   function applySettings(s) {
+    lastSettings = s;
     applyTheme(root, s);
-    scene.update(s);
+    scene.update({ ...s, theme: effectiveTheme(s) });
     if (s.preventClose && !guarded) { addEventListener("beforeunload", beforeUnload); guarded = true; }
     if (!s.preventClose && guarded) { removeEventListener("beforeunload", beforeUnload); guarded = false; }
     document.title = s.disguise?.title || defaultTitle;
@@ -256,6 +259,10 @@ export async function mountShell(root, ctx) {
     }
   }
   applySettings(ctx.settings);
+  // Re-check the seasonal theme at each local midnight.
+  const armDay = () => { dayTimer = setTimeout(() => { applySettings(lastSettings); armDay(); }, msToNextMidnight() + 1000); };
+  armDay();
+  cleanups.push(() => clearTimeout(dayTimer));
   cleanups.push(onSettings((s) => applySettings(s)));
   cleanups.push(() => { if (guarded) removeEventListener("beforeunload", beforeUnload); });
 
