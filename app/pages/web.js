@@ -3,6 +3,8 @@ import { titleFor, isHttpUrl, serverChangeAction } from "../ui/tabs.js";
 import { parseConfirm } from "../lib/security.js";
 
 const READY_TIMEOUT_MS = 10_000;
+// Bump when proxy/public/index.html changes, so browsers don't keep a day-old copy of the proxy page.
+const HOST_REV = 2;
 const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
 
 // Button with a leading Lucide icon; the accessible name stays the label text.
@@ -34,7 +36,7 @@ export function mount(container, ctx, tab) {
     if (!isHttpUrl(startUrl())) { showFallback(); return; }
     dropFrame(); dropFocus(); wrap.replaceChildren();
     mode = "frame"; frameBase = base;
-    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation", title: tab.title || "Page" });
+    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/?r=${HOST_REV}#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation", title: tab.title || "Page" });
     wrap.append(frame);
     loading(true);
     const failed = frame;
@@ -112,6 +114,10 @@ export function mount(container, ctx, tab) {
       clearTimers(); loading(false);
       tab.setUrl(d.url);
       tab.setTitle(typeof d.title === "string" && d.title.trim() ? d.title.trim() : titleFor(d.url));
+    } else if (d.type === "stxry:key" && typeof d.cmd === "string") {
+      ctx.shell?.shortcut?.(d.cmd, { repeat: d.repeat === true });
+    } else if (d.type === "stxry:home") {
+      ctx.shell?.home?.(tab);
     } else if (d.type === "stxry:confirm") {
       const req = parseConfirm(d);
       if (!req) return;
@@ -149,6 +155,7 @@ export function mount(container, ctx, tab) {
       if (mode === "frame") {
         if (cmd === "back" || cmd === "forward" || cmd === "reload") post(`stxry:${cmd}`);
       } else if (cmd === "reload") recheck();
+      else if (cmd === "back") ctx.shell?.home?.(tab);
     },
     unmount() {
       destroyed = true;

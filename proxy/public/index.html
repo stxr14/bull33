@@ -34,11 +34,70 @@ function tell() {
   const url = realUrl();
   let title = "";
   try { title = frame.element.contentDocument?.title ?? ""; } catch {}
+  if (url) track(url);
   const sig = url + "\n" + title;
   if (!url || sig === last) return;
   last = sig;
   parent.postMessage({ type: "stxry:nav", url, title }, PARENT);
 }
+
+// ---- own history: Back with nothing behind it sends the tab home instead of doing nothing ----
+let hist = [], pos = -1, going = 0, goTimer = 0;
+function track(url) {
+  if (hist[pos] === url) return;
+  clearTimeout(goTimer);
+  if (going === -1 && pos > 0 && hist[pos - 1] === url) pos--;
+  else if (going === 1 && hist[pos + 1] === url) pos++;
+  else { hist = hist.slice(0, pos + 1); hist.push(url); pos = hist.length - 1; }
+  going = 0;
+}
+const home = () => parent.postMessage({ type: "stxry:home" }, PARENT);
+function back() {
+  if (pos <= 0) { home(); return; }
+  going = -1; clearTimeout(goTimer);
+  frame.back();
+  // Redirects can leave fewer real entries than we counted; if nothing moved, go home.
+  goTimer = setTimeout(() => { if (going === -1) { going = 0; home(); } }, 1500);
+}
+function forward() {
+  if (pos >= hist.length - 1) return;
+  going = 1; clearTimeout(goTimer);
+  frame.forward();
+  goTimer = setTimeout(() => { going = 0; }, 1500);
+}
+
+// ---- shortcuts: act on stxry, not the real browser (copy of app/ui/keys.js shortcutFor) ----
+function shortcutFor(e) {
+  const mod = e.ctrlKey || e.metaKey, k = String(e.key || "").toLowerCase(), code = String(e.code || "");
+  if (k === "f12") return "block";
+  if (k === "f5") return "reload";
+  if (e.altKey && !mod) return k === "arrowleft" ? "back" : k === "arrowright" ? "forward" : k === "home" ? "home" : null;
+  if (!mod || e.altKey) return null;
+  if (k === "tab") return e.shiftKey ? "prev" : "next";
+  if (e.shiftKey) return (k === "i" || k === "j" || k === "c") ? "block" : k === "t" ? "newtab" : k === "r" ? "reload" : null;
+  if (k === "t" || k === "n") return "newtab";
+  if (k === "w") return "close";
+  if (k === "l" || k === "e" || k === "k") return "address";
+  if (k === "r") return "reload";
+  if (k === "u" || k === "s" || k === "p") return "block";
+  if (k === "[") return "back";
+  if (k === "]") return "forward";
+  if (/^digit[1-9]$/i.test(code) || /^[1-9]$/.test(k)) return "tab" + (code.match(/\d/) || [k])[0];
+  return null;
+}
+function onKey(e) {
+  const cmd = shortcutFor(e);
+  if (!cmd) return;
+  const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  if (typing && (cmd === "back" || cmd === "forward")) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (cmd === "block") return;
+  if (cmd === "back") back();
+  else if (cmd === "forward") forward();
+  else if (cmd === "reload") frame.reload();
+  else parent.postMessage({ type: "stxry:key", cmd, repeat: e.repeat === true }, PARENT);
+}
+document.addEventListener("keydown", onKey, true);
 frame.element.setAttribute("allow", "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation");
 
 // ---- security prompts: the shell asks the user, we only act on an explicit "allow" ----
@@ -61,6 +120,7 @@ const SAFE = /^(https?|blob|data|javascript|about):/i;
 function hook() {
   let w;
   try { w = frame.element.contentWindow; if (!w || w.__stxryHooked) return; w.__stxryHooked = true; } catch { return; }
+  w.addEventListener("keydown", onKey, true);
   // pop-ups become a prompt; on allow the shell opens a stxry tab
   w.open = function (url) {
     const target = decode(String(url ?? ""));
@@ -130,8 +190,8 @@ if (start && /^https?:\/\//.test(start)) frame.go(start);
 addEventListener("message", (e) => {
   if (e.origin !== PARENT || !e.data || typeof e.data.type !== "string") return;
   if (e.data.type === "stxry:go" && typeof e.data.url === "string" && /^https?:\/\//.test(e.data.url)) frame.go(e.data.url);
-  if (e.data.type === "stxry:back") frame.back();
-  if (e.data.type === "stxry:forward") frame.forward();
+  if (e.data.type === "stxry:back") back();
+  if (e.data.type === "stxry:forward") forward();
   if (e.data.type === "stxry:reload") frame.reload();
   if (e.data.type === "stxry:confirm-result" && typeof e.data.id === "string") {
     const done = pending.get(e.data.id);

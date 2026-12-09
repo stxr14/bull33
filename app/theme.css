@@ -77,7 +77,6 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 .tab.tab-enter, .tab-ghost.tab-leaving { max-width: 0; min-width: 0; opacity: 0; padding: 0; }
 .tab-ghost { pointer-events: none; }
 .tab-ghost.tab-leaving { transition-duration: .16s; }
-.tab-ind { position: absolute; left: 0; bottom: 1px; height: 2px; width: 0; border-radius: 2px; background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7); pointer-events: none; transition: transform .25s var(--ease-out), width .25s var(--ease-out), opacity .2s; }
 .tab .ico { opacity: .75; }
 .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .tab-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; border-radius: 6px; opacity: 0; color: var(--muted); transition: opacity .15s, background .15s; }
@@ -180,7 +179,7 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
   .sm-fade { animation: fade .15s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tab, .tab-ghost, .tab-ind, .nt-tile, .nt-tile-face, .nt-search-wrap, .boot-bar i, .boot-out, .dock-dot { transition: none; }
+  .tab, .tab-ghost, .nt-tile, .nt-tile-face, .nt-search-wrap, .boot-bar i, .boot-out, .dock-dot { transition: none; }
   .boot-step.running .boot-icon::before { animation: none; }
 }
 @keyframes wm-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
@@ -475,3 +474,42 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px r
 @keyframes ai-slide { from { opacity: 0; transform: translateX(-16px); } }
 @keyframes ai-blink { 50% { opacity: 0; } }
 @keyframes ai-dot { 0%, 100% { opacity: .35; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+
+/* ---------- polish: one calm chrome colour per theme, connected active tab, quieter borders ---------- */
+.stxry-root { --chrome-0: color-mix(in srgb, var(--bg-0) 92%, transparent); --chrome-1: color-mix(in srgb, var(--bg-1) 82%, #000 8%); --field: color-mix(in srgb, var(--bg-0) 62%, transparent); --hair: rgba(var(--accent-rgb), 0.1);
+  --tile-col: 80px; --tile-face: 56px; --tile-fav: 30px; --tile-radius: 16px; }
+.stxry-root[data-theme="snowfall"] { --chrome-0: rgba(16, 44, 86, 0.94); --chrome-1: rgba(26, 64, 116, 0.94); --field: rgba(10, 30, 62, 0.55); }
+.shell { grid-template-rows: 38px 46px minmax(0, 1fr) 52px; }
+.tabstrip { gap: 6px; padding: 0 10px; align-items: flex-end; background: var(--chrome-0); }
+.tabs { align-items: flex-end; gap: 2px; }
+.tab, .tab-ghost { height: 32px; border-radius: 10px 10px 0 0; padding: 0 6px 0 12px; }
+.tab:hover { background: rgba(var(--accent-rgb), 0.06); }
+.tab.active { background: var(--chrome-1); box-shadow: none; }
+.tab .ico { opacity: .65; }
+.tab.active .ico { opacity: 1; color: var(--accent); }
+.tab-title { font-size: 12.5px; font-weight: 500; }
+.tab-new, .tab-full { align-self: center; }
+.toolbar { gap: 2px; padding: 0 10px; background: var(--chrome-1); border-top: 0; border-bottom: 1px solid var(--hair); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.tool { width: 34px; height: 34px; }
+.urlbar-wrap { height: 34px; margin-left: 8px; border-radius: 17px; background: var(--field); border-color: var(--hair); transition: border-color .2s, box-shadow .2s, background .2s; }
+.urlbar { font-size: 13.5px; }
+
+.dock { padding: 0 14px; background: var(--chrome-0); border-top: 1px solid var(--hair); }
+.dock-btns { gap: 2px; padding: 3px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--hair); }
+.dock-btn { width: 58px; height: 40px; border-radius: 11px; }
+.dock-btn.on { background: rgba(var(--accent-rgb), 0.14); }
+.dock-btn.on .ico { color: var(--accent); }
+.dock-dot { display: none; }
+.dock-label { font-size: 10.5px; font-weight: 500; }
+.chip { height: 28px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); border-color: var(--hair); }
+
+.nt { gap: 28px; }
+.nt-search { height: 48px; padding-left: 48px; border-radius: 24px; background: var(--field); border-color: rgba(var(--accent-rgb), 0.16); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.3); }
+.nt-mag { left: 18px; }
+.nt-grid { gap: 16px 14px; }
+.nt-tile-face { background: var(--field); border-color: var(--hair); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26); }
+.nt-tile-label { font-size: 11.5px; font-weight: 500; }
+.nt-fav { border-radius: 7px; }
+
+.sm { border-radius: 18px; }
+.sm-row, .sm-server { border-bottom-color: var(--hair); }

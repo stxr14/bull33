@@ -9,6 +9,7 @@ import { mountScene, applyTheme } from "./scene.js";
 import { loadPage } from "./router.js";
 import { createDock } from "./dock.js";
 import { titleFor, nextActiveAfterClose, cycle } from "./tabs.js";
+import { shortcutFor } from "./keys.js";
 
 const NEW_TAB = "stxry://newtab";
 
@@ -44,18 +45,9 @@ export async function mountShell(root, ctx) {
   let active = null, nextId = 1, locked = false, booting = true;
   const scene = mountScene(sceneHost, ctx.settings);
 
-  // Tabs are keyed DOM nodes so opening/closing can animate; the indicator slides under the active tab.
+  // Tabs are keyed DOM nodes so opening/closing can animate.
   const tabNodes = new Map();
-  const indicator = el("i", "tab-ind");
-  tabsEl.append(indicator);
   const motion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function placeIndicator() {
-    const node = active && tabNodes.get(active.id);
-    if (!node) { indicator.style.opacity = "0"; return; }
-    indicator.style.opacity = "1";
-    indicator.style.width = `${node.offsetWidth - 24}px`;
-    indicator.style.transform = `translateX(${node.offsetLeft + 12}px)`;
-  }
   function tabNode(t) {
     const node = el("div", "tab", { role: "tab", "data-id": String(t.id) });
     const close = el("button", "tab-close", { type: "button" });
@@ -64,7 +56,6 @@ export async function mountShell(root, ctx) {
     node.append(icon("globe", 14), el("span", "tab-title"), close);
     node.addEventListener("click", () => shell.activate(t.id));
     node.addEventListener("auxclick", (e) => { if (e.button === 1) shell.closeTab(t.id); });
-    node.addEventListener("transitionend", (e) => { if (e.target === node) placeIndicator(); });
     if (motion()) { node.classList.add("tab-enter"); requestAnimationFrame(() => requestAnimationFrame(() => node.classList.remove("tab-enter"))); }
     return node;
   }
@@ -76,7 +67,7 @@ export async function mountShell(root, ctx) {
       node.setAttribute("class", "tab-ghost");
       node.removeAttribute("role");
       let gone = false;
-      const drop = () => { if (!gone) { gone = true; node.remove(); placeIndicator(); } };
+      const drop = () => { if (!gone) { gone = true; node.remove(); } };
       if (!motion()) drop();
       else {
         requestAnimationFrame(() => node.classList.add("tab-leaving"));
@@ -84,11 +75,11 @@ export async function mountShell(root, ctx) {
         setTimeout(drop, 260);
       }
     }
-    let prev = indicator;
+    let prev = null;
     for (const t of tabs) {
       let node = tabNodes.get(t.id);
       if (!node) { node = tabNode(t); tabNodes.set(t.id, node); }
-      if (prev.nextSibling !== node) prev.after(node);
+      if (prev ? prev.nextSibling !== node : tabsEl.firstChild !== node) { if (prev) prev.after(node); else tabsEl.prepend(node); }
       prev = node;
       node.classList.toggle("active", t === active);
       node.setAttribute("aria-selected", String(t === active));
@@ -96,7 +87,6 @@ export async function mountShell(root, ctx) {
       node.querySelector(".tab-title").textContent = t.title;
       node.querySelector(".tab-close").setAttribute("aria-label", `Close ${t.title}`);
     }
-    requestAnimationFrame(placeIndicator);
     syncLoading();
     saveTabs();
     dock?.setActive(active?.url);
@@ -215,7 +205,8 @@ export async function mountShell(root, ctx) {
   fsBtn.addEventListener("click", () => {
     try {
       if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen?.().catch(() => {});
+      // In fullscreen, Keyboard Lock lets stxry take Ctrl+T/W/N/Tab, which browsers otherwise keep for themselves.
+      else document.documentElement.requestFullscreen?.().then(() => navigator.keyboard?.lock?.(["KeyT", "KeyW", "KeyN", "KeyL", "Tab"])).catch(() => {});
     } catch { /* fullscreen not permitted */ }
   });
   urlbar.addEventListener("keydown", (e) => {
@@ -225,20 +216,31 @@ export async function mountShell(root, ctx) {
   urlbar.addEventListener("focus", () => urlbar.select());
 
   const cleanups = [() => document.removeEventListener("fullscreenchange", onFs)];
-  const onKey = (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const k = e.key.toLowerCase();
-    const typing = e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable;
-    if ((k === "t" || k === "w") && (e.repeat || typing)) return;
-    if (k === "t") { e.preventDefault(); shell.open(NEW_TAB, { newTab: true }); }
-    else if (k === "w") { e.preventDefault(); if (active) shell.closeTab(active.id); }
-    else if (k === "l") { e.preventDefault(); urlbar.focus(); urlbar.select(); }
-    else if (e.key === "Tab") { e.preventDefault(); const id = cycle(tabs.map((t) => t.id), active?.id, e.shiftKey ? -1 : 1); if (id != null) shell.activate(id); }
+  // Home: the tab goes back to the New Tab page (Back on a page with no history lands here).
+  shell.home = (tab = active) => { if (tab && tabs.includes(tab) && !locked) navigate(tab, NEW_TAB); };
+  // Shortcuts act on stxry, never on the real browser; proxied pages forward theirs here (see pages/web.js).
+  shell.shortcut = (cmd, { repeat = false } = {}) => {
+    if (locked || !cmd) return;
+    if (repeat && (cmd === "newtab" || cmd === "close")) return;
+    if (cmd === "newtab") shell.open(NEW_TAB, { newTab: true });
+    else if (cmd === "close") { if (active) shell.closeTab(active.id); }
+    else if (cmd === "address") { urlbar.focus(); urlbar.select(); }
+    else if (cmd === "home") shell.home();
+    else if (cmd === "back" || cmd === "forward" || cmd === "reload") nav(cmd);
+    else if (cmd === "next" || cmd === "prev") { const id = cycle(tabs.map((t) => t.id), active?.id, cmd === "prev" ? -1 : 1); if (id != null) shell.activate(id); }
+    else if (/^tab[1-9]$/.test(cmd)) { const n = Number(cmd.slice(3)); const t = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]; if (t) shell.activate(t.id); }
   };
-  document.addEventListener("keydown", onKey);
-  addEventListener("resize", placeIndicator);
-  cleanups.push(() => removeEventListener("resize", placeIndicator));
-  cleanups.push(() => document.removeEventListener("keydown", onKey));
+  const onKey = (e) => {
+    const cmd = shortcutFor(e);
+    if (!cmd) return;
+    const typing = e.target?.tagName === "TEXTAREA" || e.target?.tagName === "INPUT" || e.target?.isContentEditable;
+    // Alt+arrows and Ctrl+[ ] edit text in fields; leave them alone there.
+    if (typing && (cmd === "back" || cmd === "forward")) return;
+    e.preventDefault();
+    if (cmd !== "block") shell.shortcut(cmd, { repeat: e.repeat });
+  };
+  document.addEventListener("keydown", onKey, true);
+  cleanups.push(() => document.removeEventListener("keydown", onKey, true));
 
   // Prevent Close + Disguise follow the settings live
   const beforeUnload = (e) => { e.preventDefault(); e.returnValue = ""; };

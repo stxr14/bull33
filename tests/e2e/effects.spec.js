@@ -26,7 +26,7 @@ test("effects loads the soundboard through the proxy and keeps the stxry:// URL 
   await ready(page);
   await page.locator('.dock-btn[data-open="stxry://effects"]').click();
   const frame = page.locator(".web-frame");
-  await expect(frame).toHaveAttribute("src", `https://proxy.learnyai.net/#u=${encodeURIComponent(TARGET)}`, { timeout: 15000 });
+  await expect(frame).toHaveAttribute("src", `https://proxy.learnyai.net/?r=2#u=${encodeURIComponent(TARGET)}`, { timeout: 15000 });
   await page.waitForTimeout(500); // let the fake page's navigation message arrive; it must be ignored
   await expect(page.locator(".urlbar").evaluate((e) => e.value)).resolves.toBe("stxry://effects");
   await expect(page.locator(".tab.active .tab-title")).toHaveText("Effects");
