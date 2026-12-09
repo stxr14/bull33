@@ -16,6 +16,12 @@ export function looksDocked({ outerWidth: ow, innerWidth: iw, outerHeight: oh, i
   return side || bottom;
 }
 
+// The lock is forced on. Only a local test server (Playwright, which DevTools detectors can see) may turn it off.
+export function lockForced(hostname, setting) {
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(String(hostname || ""));
+  return !(local && setting === false);
+}
+
 // Console getter trap: when DevTools is open, its console reads the logged error's stack.
 function errorTrap() {
   let hit = false;

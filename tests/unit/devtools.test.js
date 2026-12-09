@@ -63,3 +63,16 @@ it2("ignores an embedded pane far smaller than its window", () => {
 it2("still detects a normal side dock", () => {
   ex2(ld2({ outerWidth: 1920, innerWidth: 1200, outerHeight: 1080, innerHeight: 960 })).toBe(true);
 });
+
+import { lockForced } from "../../app/lib/devtools.js";
+it2("the lock cannot be turned off on the live site", () => {
+  ex2(lockForced("cdn.jsdelivr.net", false)).toBe(true);
+  ex2(lockForced("cdn.jsdelivr.net", true)).toBe(true);
+  ex2(lockForced("cdn.jsdelivr.net", undefined)).toBe(true);
+});
+it2("only a local test server may turn it off", () => {
+  ex2(lockForced("localhost", false)).toBe(false);
+  ex2(lockForced("127.0.0.1", false)).toBe(false);
+  ex2(lockForced("localhost", true)).toBe(true);
+  ex2(lockForced("localhost.evil.com", false)).toBe(true);
+});

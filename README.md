@@ -1,8 +1,8 @@
-# stxry browser
+﻿# stxry browser
 
 ## Fully disabling DevTools (Chrome/Edge policy)
 
-stxry's DevTools lock is best-effort: a web page can't stop a browser from opening its developer tools. The only real block is a browser policy. On a Windows PC you manage, set `DeveloperToolsAvailability` to `2` (DevTools disallowed everywhere). Run these in an elevated Command Prompt, then restart the browser:
+stxry's DevTools lock is always on (there is no setting to turn it off), but it is still best-effort: a web page can't stop a browser from opening its developer tools. The only real block is a browser policy. On a Windows PC you manage, set `DeveloperToolsAvailability` to `2` (DevTools disallowed everywhere). Run these in an elevated Command Prompt, then restart the browser:
 
 ```bat
 :: Google Chrome

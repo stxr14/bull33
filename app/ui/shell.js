@@ -1,6 +1,6 @@
 import { el, icon } from "./dom.js";
 import { onSettings, saveSettings, isRestorableUrl, MAX_SAVED_TABS } from "../lib/settings.js";
-import { createDevtoolsLock } from "../lib/devtools.js";
+import { createDevtoolsLock, lockForced } from "../lib/devtools.js";
 import { promptText, silentAnswer, permissionMemory } from "../lib/security.js";
 import { securityPrompt } from "./prompt.js";
 import { toNavigation } from "../lib/url.js";
@@ -317,8 +317,8 @@ export async function mountShell(root, ctx) {
   }
   cleanups.push(onSettings((s) => { savedSig = JSON.stringify(s.savedTabs ?? []); saveTabs(); }));
   const devtools = createDevtoolsLock({ onDetect: lockdown });
-  devtools.setEnabled(ctx.settings.devtoolsLock !== false);
-  cleanups.push(onSettings((s) => devtools.setEnabled(s.devtoolsLock !== false)));
+  devtools.setEnabled(lockForced(location.hostname, ctx.settings.devtoolsLock));
+  cleanups.push(onSettings((s) => devtools.setEnabled(lockForced(location.hostname, s.devtoolsLock))));
   cleanups.push(() => devtools.destroy());
   ctx.devtools = devtools; // window.stxry.devtools.simulate() is the e2e hook
 
