@@ -21,4 +21,4 @@ The site is `https://cdn.jsdelivr.net/gh/stxr14/bull33/index.svg` (mirror: `stxr
 1. `npm test` and `npm run e2e` pass.
 2. Bump `version.json` (V1.x.x: `v1.0.1`, `v1.1.0`, ...), commit, then `git tag v1.0.1`.
 3. `git push bull33 build:main v1.0.1` and `git push origin build:main v1.0.1`
-4. Purge: `curl https://purge.jsdelivr.net/gh/stxr14/bull33/version.json (and stxr14/main)`
+4. Wait until `curl -sI https://cdn.jsdelivr.net/gh/stxr14/bull33@v1.0.1/app/ui/shell.js` is 200 (fresh tags 404 for a few minutes), then purge: `curl https://purge.jsdelivr.net/gh/stxr14/bull33/version.json (and stxr14/main)`

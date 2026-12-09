@@ -19,12 +19,17 @@
             .then(function (v) { return v && /^v\d+\.\d+\.\d+$/.test(v.version) ? branch[1] + "@" + v.version + "/" : here; })
             .catch(function () { return here; })
         : Promise.resolve(here);
-      pick.then(function (base) {
-        var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
-        css.rel = "stylesheet"; css.href = base + "app/theme.css";
-        root.appendChild(css);
-        return import(base + "app/main.js").then(function (m) { return m.start(root, base); });
-      }).catch(function (e) { root.textContent = "stxry failed to load: " + e.message; });
+      function load(base) {
+        return import(base + "app/main.js").then(function (m) {
+          var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
+          css.rel = "stylesheet"; css.href = base + "app/theme.css";
+          root.appendChild(css);
+          return m.start(root, base);
+        });
+      }
+      // A just-published tag can 404 on jsDelivr for a few minutes; fall back to the branch copy.
+      pick.then(function (base) { return load(base).catch(function (e) { if (base === here) throw e; return load(here); }); })
+        .catch(function (e) { root.textContent = "stxry failed to load: " + e.message; });
     })();
   ]]></script>
 </svg>
