@@ -1,5 +1,6 @@
 import { el, icon } from "../ui/dom.js";
 import { titleFor, isHttpUrl, serverChangeAction } from "../ui/tabs.js";
+import { parseConfirm } from "../lib/security.js";
 
 const READY_TIMEOUT_MS = 10_000;
 const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
@@ -33,7 +34,7 @@ export function mount(container, ctx, tab) {
     if (!isHttpUrl(startUrl())) { showFallback(); return; }
     dropFrame(); dropFocus(); wrap.replaceChildren();
     mode = "frame"; frameBase = base;
-    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write", title: tab.title || "Page" });
+    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation", title: tab.title || "Page" });
     wrap.append(frame);
     loading(true);
     const failed = frame;
@@ -108,6 +109,12 @@ export function mount(container, ctx, tab) {
       clearTimers(); loading(false);
       tab.setUrl(d.url);
       tab.setTitle(typeof d.title === "string" && d.title.trim() ? d.title.trim() : titleFor(d.url));
+    } else if (d.type === "stxry:confirm") {
+      const req = parseConfirm(d);
+      if (!req) return;
+      const from = frame;
+      Promise.resolve(ctx.security ? ctx.security.ask(req) : false).catch(() => false)
+        .then((allow) => { if (frame === from && !destroyed) post("stxry:confirm-result", { id: req.id, allow: allow === true }); });
     }
   }
   addEventListener("message", onMessage);

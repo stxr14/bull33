@@ -1,5 +1,8 @@
 import { el, icon } from "./dom.js";
-import { onSettings } from "../lib/settings.js";
+import { onSettings, saveSettings, isRestorableUrl, MAX_SAVED_TABS } from "../lib/settings.js";
+import { createDevtoolsLock } from "../lib/devtools.js";
+import { promptText, silentAnswer, permissionMemory } from "../lib/security.js";
+import { securityPrompt } from "./prompt.js";
 import { toNavigation } from "../lib/url.js";
 import { mountScene, applyTheme } from "./scene.js";
 import { loadPage } from "./router.js";
@@ -37,7 +40,7 @@ export async function mountShell(root, ctx) {
   root.append(shellEl);
 
   const tabs = [];
-  let active = null, nextId = 1;
+  let active = null, nextId = 1, locked = false, booting = true;
   const scene = mountScene(sceneHost, ctx.settings);
 
   // Tabs are keyed DOM nodes so opening/closing can animate; the indicator slides under the active tab.
@@ -94,7 +97,18 @@ export async function mountShell(root, ctx) {
     }
     requestAnimationFrame(placeIndicator);
     syncLoading();
+    saveTabs();
     dock?.setActive(active?.url);
+  }
+  // Restore tabs on start: keep the open tab URLs in settings (web pages and stxry:// pages only).
+  let savedSig = JSON.stringify(ctx.settings.savedTabs ?? []);
+  function saveTabs() {
+    if (!ctx.settings.restoreTabs || locked || booting) return;
+    const urls = tabs.map((t) => t.url).filter(isRestorableUrl).slice(0, MAX_SAVED_TABS);
+    const sig = JSON.stringify(urls);
+    if (sig === savedSig) return;
+    savedSig = sig;
+    try { saveSettings({ savedTabs: urls }); } catch { /* not fatal */ }
   }
   function syncLoading() { pill.classList.toggle("loading", !!active?.loading); }
   function syncUrlbar() {
@@ -256,6 +270,66 @@ export async function mountShell(root, ctx) {
     cleanups.push(() => clearInterval(timer));
   }
 
-  await shell.open(NEW_TAB, { newTab: true });
+  // Security prompts from proxied pages (downloads, pop-ups, external apps, permissions).
+  const perms = permissionMemory();
+  const asking = new Map(); // the same request can arrive from several frames; ask once
+  ctx.security = {
+    ask(req) {
+      if (asking.has(req.id)) return asking.get(req.id);
+      const p = (async () => {
+        if (locked) return false;
+        if (req.kind === "permission" && perms.get(req) !== undefined) return perms.get(req);
+        const silent = ctx.settings.askPrompts === false ? silentAnswer(req) : null;
+        let yes = silent;
+        if (yes === null) {
+          const t = promptText(req);
+          yes = await securityPrompt(root, { ...t, iconName: "shield" });
+        }
+        if (req.kind === "permission") perms.set(req, yes);
+        if (req.kind === "popup") { if (yes) shell.open(req.url, { newTab: true }); return false; } // the shell opens it, not the frame
+        return yes;
+      })();
+      asking.set(req.id, p);
+      p.finally(() => setTimeout(() => asking.delete(req.id), 5000));
+      return p;
+    },
+  };
+
+  // DevTools lock: once detected the app goes black until reload, and every proxied frame is torn down.
+  let lockEl = null;
+  function lockdown() {
+    if (locked) return;
+    locked = true;
+    scene.setPaused(true);
+    for (const t of tabs) { t.nav++; try { t.page?.unmount?.(); } catch { /* ignore */ } t.page = null; t.view.replaceChildren(); }
+    for (const f of root.querySelectorAll("iframe")) f.remove();
+    lockEl = el("div", "dt-lock", { role: "alert" });
+    const badge = el("div", "dt-lock-badge"); badge.append(icon("lock", 26));
+    lockEl.append(badge, el("strong", "", { text: "Developer tools are restricted" }), el("span", "", { text: "Close developer tools and reload to continue" }));
+    root.append(lockEl);
+  }
+  cleanups.push(onSettings((s) => { savedSig = JSON.stringify(s.savedTabs ?? []); saveTabs(); }));
+  const devtools = createDevtoolsLock({ onDetect: lockdown });
+  devtools.setEnabled(ctx.settings.devtoolsLock !== false);
+  cleanups.push(onSettings((s) => devtools.setEnabled(s.devtoolsLock !== false)));
+  cleanups.push(() => devtools.destroy());
+  ctx.devtools = devtools; // window.stxry.devtools.simulate() is the e2e hook
+
+  // Clear history on close: forget the tab session when the page goes away.
+  const onHide = () => {
+    if (!ctx.settings.clearHistoryOnClose) return;
+    try { sessionStorage.clear(); } catch { /* ignore */ }
+    try { saveSettings({ savedTabs: [] }); } catch { /* ignore */ }
+  };
+  addEventListener("pagehide", onHide);
+  cleanups.push(() => removeEventListener("pagehide", onHide));
+
+  const restore = ctx.settings.restoreTabs ? (ctx.settings.savedTabs ?? []).filter(isRestorableUrl) : [];
+  if (restore.length) {
+    for (const url of restore) await shell.open(url, { newTab: true });
+    shell.activate(tabs[0].id);
+  } else await shell.open(NEW_TAB, { newTab: true });
+  booting = false;
+  saveTabs();
   return shell;
 }

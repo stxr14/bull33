@@ -39,8 +39,90 @@ function tell() {
   last = sig;
   parent.postMessage({ type: "stxry:nav", url, title }, PARENT);
 }
-frame.element.addEventListener("load", tell);
-setInterval(tell, 500);
+frame.element.setAttribute("allow", "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation");
+
+// ---- security prompts: the shell asks the user, we only act on an explicit "allow" ----
+const pending = new Map();
+let seq = 0;
+function ask(req) {
+  return new Promise((resolve) => {
+    const id = `c${Date.now().toString(36)}${++seq}`;
+    pending.set(id, resolve);
+    parent.postMessage({ type: "stxry:confirm", id, ...req }, PARENT);
+    setTimeout(() => { if (pending.delete(id)) resolve(false); }, 120000);
+  });
+}
+const decode = (u) => { try { const abs = new URL(u, location.href).href; return abs.startsWith(framePrefix) ? controller.config.codec.decode(abs.slice(framePrefix.length)) : abs; } catch { return ""; } };
+const hostOf = (u) => { try { return new URL(u).host; } catch { return ""; } };
+const pageHost = () => hostOf(realUrl()) || location.host;
+const fileName = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").pop()) || "file"; } catch { return "file"; } };
+const SAFE = /^(https?|blob|data|javascript|about):/i;
+
+function hook() {
+  let w;
+  try { w = frame.element.contentWindow; if (!w || w.__stxryHooked) return; w.__stxryHooked = true; } catch { return; }
+  // pop-ups become a prompt; on allow the shell opens a stxry tab
+  w.open = function (url) {
+    const target = decode(String(url ?? ""));
+    if (/^https?:\/\//i.test(target)) ask({ kind: "popup", url: target, host: pageHost() });
+    return null;
+  };
+  // download links and external-app links
+  w.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a || a.__stxryOk) return;
+    const raw = a.getAttribute("href") || "";
+    const external = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !SAFE.test(raw);
+    if (!external && !a.hasAttribute("download")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const go = () => { a.__stxryOk = true; try { a.click(); } finally { a.__stxryOk = false; } };
+    if (external) { ask({ kind: "external", url: raw, host: pageHost() }).then((y) => { if (y) go(); }); return; }
+    const real = decode(a.href);
+    ask({ kind: "download", filename: a.getAttribute("download") || fileName(real), host: hostOf(real) || pageHost() }).then((y) => {
+      if (!y) return;
+      reg.active?.postMessage({ type: "stxry:sw-preallow", url: new URL(a.href, w.location.href).href });
+      go();
+    });
+  }, true);
+  // permissions: default deny, the shell asks and remembers per host for the session
+  const gate = (permission) => ask({ kind: "permission", permission, host: pageHost() });
+  const denied = () => new w.DOMException("Permission denied", "NotAllowedError");
+  const nav = w.navigator;
+  try {
+    if (nav.geolocation) for (const m of ["getCurrentPosition", "watchPosition"]) {
+      const orig = nav.geolocation[m].bind(nav.geolocation);
+      nav.geolocation[m] = (ok, err, opt) => { gate("geolocation").then((y) => (y ? orig(ok, err, opt) : err && err({ code: 1, message: "User denied Geolocation" }))); return 0; };
+    }
+    if (nav.mediaDevices?.getUserMedia) {
+      const orig = nav.mediaDevices.getUserMedia.bind(nav.mediaDevices);
+      nav.mediaDevices.getUserMedia = async (c = {}) => {
+        const want = [c.video && "camera", c.audio && "microphone"].filter(Boolean);
+        for (const p of want) if (!(await gate(p))) throw denied();
+        return orig(c);
+      };
+    }
+    if (w.Notification?.requestPermission) {
+      const orig = w.Notification.requestPermission.bind(w.Notification);
+      w.Notification.requestPermission = (cb) => gate("notifications").then((y) => (y ? orig() : "denied")).then((r) => { if (typeof cb === "function") cb(r); return r; });
+    }
+    if (nav.clipboard) for (const m of ["read", "readText"]) {
+      if (!nav.clipboard[m]) continue;
+      const orig = nav.clipboard[m].bind(nav.clipboard);
+      nav.clipboard[m] = () => gate("clipboard-read").then((y) => { if (!y) throw denied(); return orig(); });
+    }
+  } catch { /* best effort */ }
+}
+frame.element.addEventListener("load", () => { hook(); tell(); });
+setInterval(() => { hook(); tell(); }, 500);
+
+// Content-Disposition: attachment responses are held by the service worker until the user answers.
+navigator.serviceWorker.addEventListener("message", (e) => {
+  const d = e.data;
+  if (!d || d.type !== "stxry:sw-confirm" || typeof d.id !== "string") return;
+  const real = decode(String(d.url || ""));
+  ask({ kind: "download", filename: String(d.filename || fileName(real)).slice(0, 255), host: hostOf(real) || pageHost() })
+    .then((allow) => reg.active?.postMessage({ type: "stxry:sw-answer", id: d.id, allow }));
+});
 
 const start = new URLSearchParams(location.hash.slice(1)).get("u");
 if (start && /^https?:\/\//.test(start)) frame.go(start);
@@ -51,6 +133,10 @@ addEventListener("message", (e) => {
   if (e.data.type === "stxry:back") frame.back();
   if (e.data.type === "stxry:forward") frame.forward();
   if (e.data.type === "stxry:reload") frame.reload();
+  if (e.data.type === "stxry:confirm-result" && typeof e.data.id === "string") {
+    const done = pending.get(e.data.id);
+    if (done) { pending.delete(e.data.id); done(e.data.allow === true); }
+  }
 });
 parent.postMessage({ type: "stxry:ready" }, PARENT);
 </script></body></html>

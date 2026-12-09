@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 
 test("boot screen shows 6 steps then the shell", async ({ page }) => {
   // Locally the proxy hosts fail instantly (CORS/offline) and boot finishes in about a second, so hold the probes briefly

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 
 const SHOTS = ".superpowers/sdd/2026-12-08-stxry-browser/shots";
 

@@ -1,0 +1,61 @@
+import { beforeEach, describe, test, expect } from "vitest";
+import { DEFAULTS, loadSettings, saveSettings, importSettings, exportSettings, resetSettings, migrate, OLD_DEFAULT_SHORTCUTS, THEMES, isRestorableUrl } from "../../app/lib/settings.js";
+
+beforeEach(() => localStorage.clear());
+const put = (v) => localStorage.setItem("stxry.settings", JSON.stringify(v));
+
+describe("R2 defaults", () => {
+  test("the 8 default shortcuts in order", () => {
+    expect(DEFAULTS.shortcuts.map((s) => s.name)).toEqual(["YouTube", "TikTok", "Twitch", "Snapchat", "Instagram", "Discord", "Spotify", "YouTube Music"]);
+    expect(DEFAULTS.shortcuts.map((s) => s.url)).toEqual(["https://www.youtube.com/", "https://www.tiktok.com/", "https://www.twitch.tv/", "https://www.snapchat.com/", "https://www.instagram.com/", "https://discord.com/", "https://open.spotify.com/", "https://music.youtube.com/"]);
+  });
+  test("new keys have the asked-for defaults", () => {
+    expect(DEFAULTS).toMatchObject({ version: 2, accent: "sky", tileSize: "medium", tileLabels: true, showClock: false, clock24: false, animations: "full", uiScale: 100, devtoolsLock: true, clearHistoryOnClose: false, askPrompts: true, shortcutTarget: "current", restoreTabs: false, savedTabs: [] });
+    expect(THEMES).toHaveLength(8);
+  });
+});
+
+describe("migration", () => {
+  test("an untouched old default list is replaced (both Geometry Dash variants)", () => {
+    for (const old of OLD_DEFAULT_SHORTCUTS) { put({ shortcuts: old, theme: "night" }); const s = loadSettings(); expect(s.shortcuts).toEqual(DEFAULTS.shortcuts); expect(s.theme).toBe("night"); }
+  });
+  test("an edited list is kept", () => {
+    const edited = OLD_DEFAULT_SHORTCUTS[0].slice(1);
+    put({ shortcuts: edited });
+    expect(loadSettings().shortcuts).toEqual(edited);
+  });
+  test("version 2 lists are never touched, even if they equal an old default", () => {
+    put({ version: 2, shortcuts: OLD_DEFAULT_SHORTCUTS[0] });
+    expect(loadSettings().shortcuts).toEqual(OLD_DEFAULT_SHORTCUTS[0]);
+  });
+  test("migrate is pure and sets version", () => {
+    const input = { shortcuts: OLD_DEFAULT_SHORTCUTS[1] };
+    expect(migrate(input)).toEqual({ version: 2 });
+    expect(input.shortcuts).toBeDefined();
+  });
+  test("saving writes version 2", () => {
+    saveSettings({ theme: "galaxy" });
+    expect(JSON.parse(localStorage.getItem("stxry.settings")).version).toBe(2);
+  });
+});
+
+describe("validation of new keys", () => {
+  const good = { theme: "aurora", accent: "violet", tileSize: "large", tileLabels: false, showClock: true, clock24: true, animations: "off", uiScale: 110, devtoolsLock: false, clearHistoryOnClose: true, askPrompts: false, shortcutTarget: "new", restoreTabs: true, savedTabs: ["https://a.example/", "http://b.example/x", "stxry://newtab"] };
+  test("accepts valid values", () => { expect(saveSettings(good)).toMatchObject(good); });
+  test.each([
+    ["theme", "pink"], ["accent", "red"], ["tileSize", "huge"], ["tileLabels", "yes"], ["showClock", 1], ["clock24", null],
+    ["animations", "some"], ["uiScale", 120], ["uiScale", "100"], ["devtoolsLock", "on"], ["clearHistoryOnClose", 0], ["askPrompts", "no"],
+    ["shortcutTarget", "popup"], ["restoreTabs", 1], ["savedTabs", ["javascript:alert(1)"]], ["savedTabs", "https://a"], ["savedTabs", Array(21).fill("https://a.example/")], ["version", 3],
+  ])("rejects %s = %j", (k, v) => { expect(() => saveSettings({ [k]: v })).toThrow("Invalid settings"); });
+  test("export/import round-trips the new keys", () => {
+    saveSettings(good);
+    const text = exportSettings();
+    resetSettings();
+    expect(importSettings(text)).toMatchObject(good);
+  });
+  test("restorable urls", () => {
+    expect(isRestorableUrl("stxry://games")).toBe(true);
+    expect(isRestorableUrl("file:///c:/x")).toBe(false);
+    expect(isRestorableUrl("data:text/html,x")).toBe(false);
+  });
+});

@@ -71,3 +71,35 @@ export function message() {
     clear() { m.removeAttribute("data-kind"); m.textContent = ""; },
   };
 }
+
+// A compact radio group: options = [[value, text], ...]. onChange may throw (selection reverts, onError runs).
+function radioGroup(cls, itemCls, label, options, value, onChange, onError, build) {
+  const g = el("div", cls, { role: "radiogroup", "aria-label": label });
+  let cur = value;
+  const btns = options.map(([v, text]) => {
+    const b = el("button", itemCls, { type: "button", role: "radio", "aria-checked": String(v === value), "data-value": String(v) });
+    build(b, v, text);
+    b.addEventListener("click", () => {
+      if (v === cur) return;
+      const prev = cur;
+      const mark = (x) => btns.forEach(([bv, bb]) => bb.setAttribute("aria-checked", String(bv === x)));
+      mark(v); cur = v;
+      try { onChange(v); } catch { mark(prev); cur = prev; onError?.(); }
+    });
+    return [v, b];
+  });
+  g.append(...btns.map(([, b]) => b));
+  return g;
+}
+
+export function segmented(label, options, value, onChange, onError) {
+  return radioGroup("sm-seg", "", label, options, value, onChange, onError, (b, v, text) => { b.textContent = text; });
+}
+
+// Colour dots; options = [[value, name, css colour], ...].
+export function swatches(label, options, value, onChange, onError) {
+  const colors = Object.fromEntries(options.map(([v, , c]) => [v, c]));
+  return radioGroup("sm-swatches", "sm-swatch", label, options.map(([v, n]) => [v, n]), value, onChange, onError, (b, v, text) => {
+    b.setAttribute("aria-label", text); b.setAttribute("title", text); b.setAttribute("style", `--sw:${colors[v]}`);
+  });
+}

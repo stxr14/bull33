@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 
 const SHOTS = ".superpowers/sdd/2026-12-08-stxry-browser/shots";
 
@@ -95,7 +95,7 @@ test("advanced: shortcuts, import error, reset, clear-all confirm", async ({ pag
   await expect(page.locator(".sm-msg[data-kind]").first()).toHaveText("Must be an https:// address");
   await input(page, "New shortcut URL").fill("https://example.com");
   await page.locator(".sm-shortcut").last().getByRole("button", { name: "Add" }).click();
-  expect((await stored(page)).shortcuts).toHaveLength(12);
+  expect((await stored(page)).shortcuts).toHaveLength(9);
 
   // setInputFiles rejects XHTML inputs inside the SVG document, so hand the input a file directly.
   await page.locator('input[type="file"]').evaluate((e) => {
@@ -108,7 +108,7 @@ test("advanced: shortcuts, import error, reset, clear-all confirm", async ({ pag
 
   await page.getByRole("button", { name: "Reset settings" }).click();
   await expect(page.getByText("Settings reset")).toBeVisible();
-  expect((await stored(page)).shortcuts).toHaveLength(11);
+  expect((await stored(page)).shortcuts).toHaveLength(8);
 
   await page.getByRole("button", { name: "Clear all data" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
@@ -119,11 +119,11 @@ test("advanced: shortcuts, import error, reset, clear-all confirm", async ({ pag
 
 test("shortcut edits show on New Tab immediately", async ({ page }) => {
   await ready(page);
-  await expect(page.locator(".nt-tile")).toHaveCount(11);
+  await expect(page.locator(".nt-tile")).toHaveCount(8);
   await openSettings(page);
   await page.locator('.sm-nav-item[data-section="advanced"]').click();
-  await page.getByRole("button", { name: "Remove Roblox" }).click();
-  await expect(page.locator(".nt-tile")).toHaveCount(10);
+  await page.getByRole("button", { name: "Remove Twitch" }).click();
+  await expect(page.locator(".nt-tile")).toHaveCount(7);
 });
 
 test("screenshot", async ({ page }, info) => {

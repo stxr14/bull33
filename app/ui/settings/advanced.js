@@ -1,7 +1,7 @@
 import { el } from "../dom.js";
 import { saveSettings, exportSettings, importSettings, resetSettings } from "../../lib/settings.js";
 import { checkShortcut, MAX_SHORTCUTS } from "../../lib/settings-ui.js";
-import { row, section, select, textInput, button, message, SAVE_FAILED } from "./controls.js";
+import { row, section, select, segmented, toggle, textInput, button, message, SAVE_FAILED } from "./controls.js";
 
 function download(name, text) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -84,6 +84,8 @@ export function renderAdvanced(ctx, api, notice) {
 
   return section("Advanced",
     row("Search engine", select("Search engine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave"]], s.engine, (v) => { msg.clear(); saveSettings({ engine: v }); }, () => msg.error(SAVE_FAILED))),
+    row("Open shortcuts in", segmented("Open shortcuts in", [["current", "Current tab"], ["new", "New tab"]], s.shortcutTarget, (v) => { msg.clear(); saveSettings({ shortcutTarget: v }); }, () => msg.error(SAVE_FAILED))),
+    row("Restore tabs on start", toggle("Restore tabs on start", s.restoreTabs, (v) => { msg.clear(); saveSettings(v ? { restoreTabs: true } : { restoreTabs: false, savedTabs: [] }); }, () => msg.error(SAVE_FAILED)), "Reopens the tabs you had open"),
     el("h4", "sm-sub", { text: "Shortcuts" }), list, addRow, scMsg.el,
     el("h4", "sm-sub", { text: "Data" }), actions, msg.el,
   );

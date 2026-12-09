@@ -31,18 +31,36 @@ export function mount(container, ctx) {
   const name = el("h1", "nt-name", { "aria-label": "stxry browser" });
   name.append(el("span", "nt-name-a", { text: "stxry" }), " ", el("span", "nt-name-b", { text: "browser" }));
 
+  // Optional clock under the wordmark (12/24 h follows the clock24 setting).
+  const clock = el("div", "nt-clock", { "aria-live": "off" });
+  const clockTime = el("span", "nt-clock-time"), clockDate = el("span", "nt-clock-date");
+  clock.append(clockTime, clockDate);
+  let clockTimer = 0;
+  const tickClock = () => {
+    const d = new Date();
+    clockTime.textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: !ctx.settings.clock24 });
+    clockDate.textContent = d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  };
+  const syncClock = () => {
+    clearInterval(clockTimer); clockTimer = 0;
+    clock.classList.toggle("hidden", !ctx.settings.showClock);
+    if (ctx.settings.showClock) { tickClock(); clockTimer = setInterval(tickClock, 1000); }
+  };
+
   const searchWrap = el("div", "nt-search-wrap");
   const search = el("input", "nt-search", { type: "text", placeholder: "Search or enter URL", spellcheck: "false", autocomplete: "off", autocapitalize: "off", "aria-label": "Search or enter URL" });
   const mag = icon("search", 18); mag.classList.add("nt-mag");
   searchWrap.append(mag, search);
 
   const grid = el("div", "nt-grid");
-  page.append(name, searchWrap, grid);
+  page.append(name, clock, searchWrap, grid);
+  syncClock();
   container.append(page);
 
   let menu = null;
   const closeMenu = () => { menu?.remove(); menu = null; };
   const openUrl = (url, newTab = false) => ctx.shell?.open(url, { newTab });
+  const openShortcut = (url) => openUrl(url, ctx.settings.shortcutTarget === "new");
 
   function showMenu(x, y, shortcut) {
     closeMenu();
@@ -68,16 +86,22 @@ export function mount(container, ctx) {
   }
 
   function renderTiles(list = ctx.settings.shortcuts ?? []) {
+    grid.style.setProperty("--cols", String(list.length <= 8 ? 4 : 6)); // 8 tiles read best as two rows of 4
     grid.replaceChildren(...list.map((s, i) => {
       const tile = el("button", "nt-tile", { type: "button", title: s.name, style: `--i:${i}` });
       tile.append(siteFace(s), el("span", "nt-tile-label", { text: s.name }));
-      tile.addEventListener("click", () => openUrl(s.url));
+      tile.addEventListener("click", () => openShortcut(s.url));
       tile.addEventListener("contextmenu", (e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, s); });
       return tile;
     }));
   }
   renderTiles();
-  const offSettings = onSettings((s) => renderTiles(s.shortcuts ?? []));
+  let lastList = JSON.stringify(ctx.settings.shortcuts ?? []);
+  const offSettings = onSettings((s) => {
+    const sig = JSON.stringify(s.shortcuts ?? []);
+    if (sig !== lastList) { lastList = sig; renderTiles(s.shortcuts ?? []); }
+    syncClock();
+  });
 
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -96,7 +120,7 @@ export function mount(container, ctx) {
   return {
     title: "New Tab",
     unmount() {
-      clearTimeout(enterTimer);
+      clearTimeout(enterTimer); clearInterval(clockTimer);
       offSettings();
       document.removeEventListener("pointerdown", onDocDown, true);
       document.removeEventListener("keydown", onKey);

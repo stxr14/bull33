@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.js";
 test("tabs open, switch and close", async ({ page }) => {
   await page.goto("/index.svg");
   await expect(page.locator(".shell")).toBeVisible({ timeout: 15000 });
