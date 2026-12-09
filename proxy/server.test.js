@@ -177,3 +177,13 @@ test("favicon endpoint rejects bad hosts without touching the network", async ()
     expect(r.headers.get("access-control-allow-origin")).toBe("https://cdn.jsdelivr.net");
   }
 });
+
+import { createClientGate } from "./server.js";
+test("client gate caps open sockets and new connections per minute", () => {
+  let t = 0; const g = createClientGate({ sockets: 2, perMinute: 3, now: () => t });
+  expect(g.take("a")).toBe(true); expect(g.take("a")).toBe(true); expect(g.take("a")).toBe(false);
+  expect(g.take("b")).toBe(true);
+  g.release("a"); expect(g.take("a")).toBe(true); g.release("a"); g.release("a"); g.release("a");
+  expect(g.take("a")).toBe(false); // 3 per minute used
+  t = 61_000; expect(g.take("a")).toBe(true);
+});

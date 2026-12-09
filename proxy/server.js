@@ -28,6 +28,8 @@ wisp.options.allow_loopback_ips = false;
 wisp.options.allow_udp_streams = false;
 wisp.options.stream_limit_per_host = 50;
 wisp.options.stream_limit_total = 400;
+// Public proxy: web ports only, so it can't relay mail spam or reach other services.
+wisp.options.port_whitelist = [80, 443];
 // wisp tests each hostname_blacklist entry with entry.test(hostname); a duck-typed entry lets netguard
 // vet literal-IP targets too (this covers ranges wisp's own list lacks, such as NAT64 64:ff9b::/96).
 wisp.options.hostname_blacklist = [{ test: (host) => net.isIP(host) !== 0 && isBlockedAddress(host) }];
@@ -98,6 +100,23 @@ export function isAllowedWispOrigin(req, listenPort, publicHosts) {
   return false;
 }
 
+// Per-visitor caps. cloudflared reaches us on 127.0.0.1, so CF-Connecting-IP is the visitor's address.
+export const CLIENT_LIMITS = { sockets: 8, perMinute: 40 };
+export function createClientGate({ sockets = CLIENT_LIMITS.sockets, perMinute = CLIENT_LIMITS.perMinute, now = () => Date.now() } = {}) {
+  const open = new Map(), recent = new Map();
+  return {
+    take(ip) {
+      const t = now(), list = (recent.get(ip) ?? []).filter((x) => t - x < 60_000);
+      if ((open.get(ip) ?? 0) >= sockets || list.length >= perMinute) { recent.set(ip, list); return false; }
+      list.push(t); recent.set(ip, list); open.set(ip, (open.get(ip) ?? 0) + 1);
+      return true;
+    },
+    release(ip) { const n = (open.get(ip) ?? 1) - 1; if (n <= 0) open.delete(ip); else open.set(ip, n); },
+    count(ip) { return open.get(ip) ?? 0; },
+  };
+}
+export function clientIp(req) { return String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?"); }
+
 export function createServer({ port = 8730, name = "home", quiet = false, hosts = process.env.STXRY_HOSTS ?? DEFAULT_HOSTS, learnyUpstream = LEARNY_UPSTREAM } = {}) {
   const publicHosts = (Array.isArray(hosts) ? hosts : String(hosts).split(",")).map((h) => h.trim().toLowerCase()).filter(Boolean);
   if (quiet) logging.set_level(logging.NONE);
@@ -114,6 +133,7 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
   // Handshake-only liveness probe used by the client's server picker. It completes the upgrade and closes
   // at once; it never reaches wisp.routeRequest, so no streams can be opened through it.
   const wispPing = new WebSocketServer({ noServer: true, maxPayload: 16 });
+  const gate = createClientGate();
   srv.on("upgrade", (req, socket, head) => {
     if (req.url.startsWith("/wisp-ping/")) {
       const ok = req.headers.origin === ORIGIN || isAllowedWispOrigin(req, srv.address().port, publicHosts);
@@ -124,6 +144,9 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
       });
     }
     if (!req.url.startsWith("/wisp/") || !isAllowedWispOrigin(req, srv.address().port, publicHosts)) return socket.destroy();
+    const ip = clientIp(req);
+    if (!gate.take(ip)) return socket.destroy();
+    socket.once("close", () => gate.release(ip));
     wisp.routeRequest(req, socket, head);
   });
   return new Promise((resolve) => srv.listen(port, "127.0.0.1", () => resolve(srv)));
