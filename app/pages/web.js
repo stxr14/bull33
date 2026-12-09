@@ -13,8 +13,7 @@ function btnI(name, text, cls) {
 }
 
 // Web page view: shows a URL through the proxy frame, or a "Proxy offline" panel when no server is usable.
-// opts.src(base) swaps the proxied-URL frame for a page the proxy itself serves (games): same frame, fallback, retry and sign-in.
-export function mount(container, ctx, tab, opts = {}) {
+export function mount(container, ctx, tab) {
   const wrap = el("div", "web");
   container.append(wrap);
   let frame = null, frameBase = null, mode = "none", readyTimer = 0, offChange = null, pollTimer = 0, destroyed = false;
@@ -32,11 +31,10 @@ export function mount(container, ctx, tab, opts = {}) {
   }
 
   function showFrame(base) {
-    if (!opts.src && !isHttpUrl(startUrl())) { showFallback(); return; }
+    if (!isHttpUrl(startUrl())) { showFallback(); return; }
     dropFrame(); dropFocus(); wrap.replaceChildren();
     mode = "frame"; frameBase = base;
-    const src = opts.src ? opts.src(base) : `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`;
-    frame = el("iframe", "web-frame", { src, allow: "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation", title: tab.title || "Page" });
+    frame = el("iframe", "web-frame", { src: `${base.replace(/\/$/, "")}/#u=${encodeURIComponent(startUrl())}`, allow: "fullscreen; autoplay; clipboard-write; clipboard-read; camera; microphone; geolocation", title: tab.title || "Page" });
     wrap.append(frame);
     loading(true);
     const failed = frame;
@@ -54,7 +52,7 @@ export function mount(container, ctx, tab, opts = {}) {
     const servers = ctx.servers;
     const loginRes = (servers?.results ?? []).find((r) => r.reason === "login");
     const needsLogin = !servers?.current && !!loginRes;
-    const safe = !!opts.src || isHttpUrl(startUrl());
+    const safe = isHttpUrl(startUrl());
     const box = el("div", "web-fallback");
     const badge = el("div", "web-fb-badge");
     badge.append(icon("globe", 26));
@@ -147,7 +145,6 @@ export function mount(container, ctx, tab, opts = {}) {
 
   return {
     title: tab.title || titleFor(startUrl()),
-    frame: () => frame,
     onNav(cmd) {
       if (mode === "frame") {
         if (cmd === "back" || cmd === "forward" || cmd === "reload") post(`stxry:${cmd}`);

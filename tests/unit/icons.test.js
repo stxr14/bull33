@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { LUCIDE, icon, siteHost, faviconUrl, fallbackBadge, BADGE_COLORS } from "../../app/ui/icons.js";
 
-const NEEDED = "arrow-left arrow-right rotate-cw lock maximize-2 minimize-2 plus x globe search gamepad-2 audio-lines sparkles gift settings chevron-down music volume-2 upload trash-2 refresh-cw external-link log-in square".split(" ");
+const NEEDED = "arrow-left arrow-right rotate-cw lock maximize-2 minimize-2 plus x globe search gamepad-2 audio-lines sparkles gift settings chevron-down music volume-2 upload trash-2 refresh-cw external-link log-in square clapperboard square-pen panel-left arrow-up copy check circle-alert".split(" ");
 
 describe("lucide icons", () => {
   it("has every UI icon the app uses", () => {

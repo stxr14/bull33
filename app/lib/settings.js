@@ -52,7 +52,7 @@ const isHttpsUrl = (v) => { try { return new URL(v).protocol === "https:"; } cat
 // Tabs worth restoring: web pages and stxry:// pages only.
 export const isRestorableUrl = (v) => {
   if (typeof v !== "string" || v.length > 4000) return false;
-  if (/^stxry:\/\/[a-z]+(\/[a-z0-9]+)?$/.test(v)) return true;
+  if (/^stxry:\/\/[a-z]+$/.test(v)) return true;
   try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; }
 };
 

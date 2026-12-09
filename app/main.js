@@ -34,8 +34,8 @@ export async function start(root, base) {
       } },
     { id: "proxy", label: "Loading proxy", run: async () => { if (!ctx.servers?.current) throw new Error("Skipped, no server"); return "Ready"; } },
     { id: "learny", label: "Connecting to Learny AI", run: async () => {
-        const { learnyAvailable } = await import("./pages/ai.js");
-        ctx.learny = await learnyAvailable(); if (!ctx.learny) throw new Error("Learny AI unavailable, AI tab offline");
+        const { learnyAvailable } = await import("./lib/learny.js");
+        ctx.learny = await learnyAvailable(ctx.servers?.current?.base); if (!ctx.learny) throw new Error("Learny AI unavailable right now");
       } },
     { id: "ui", label: "Loading UI", run: async () => { await ensureShell(); } },
   ];

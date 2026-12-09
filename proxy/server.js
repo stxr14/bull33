@@ -9,6 +9,7 @@ import { controllerPath } from "@mercuryworkshop/scramjet-controller/path";
 import net from "node:net";
 import { WebSocketServer } from "ws";
 import { isBlockedAddress, resolveAndCheck } from "./netguard.js";
+import { handleLearny, LEARNY_UPSTREAM } from "./learny.js";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,8 +37,6 @@ wisp.options.dns_method = async (host) => {
   return r.address;
 };
 
-const GAMES_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors ${ORIGIN}`;
-
 async function serveStatic(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { pathname = null; }
@@ -52,8 +51,6 @@ async function serveStatic(req, res) {
         const body = await readFile(file);
         const headers = { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
         if (prefix === "/" && rel === "index.html") headers["Content-Security-Policy"] = `frame-ancestors ${ORIGIN}`;
-        // Built-in games: framed only by stxry, inline script/style allowed, nothing else (no network, no embedding of others).
-        if (prefix === "/" && rel.startsWith("games/") && path.extname(file) === ".html") headers["Content-Security-Policy"] = GAMES_CSP;
         if (prefix === "/" && rel === "sw.js") headers["Service-Worker-Allowed"] = "/";
         res.writeHead(200, headers).end(body);
         return;
@@ -101,7 +98,7 @@ export function isAllowedWispOrigin(req, listenPort, publicHosts) {
   return false;
 }
 
-export function createServer({ port = 8730, name = "home", quiet = false, hosts = process.env.STXRY_HOSTS ?? DEFAULT_HOSTS } = {}) {
+export function createServer({ port = 8730, name = "home", quiet = false, hosts = process.env.STXRY_HOSTS ?? DEFAULT_HOSTS, learnyUpstream = LEARNY_UPSTREAM } = {}) {
   const publicHosts = (Array.isArray(hosts) ? hosts : String(hosts).split(",")).map((h) => h.trim().toLowerCase()).filter(Boolean);
   if (quiet) logging.set_level(logging.NONE);
   const srv = http.createServer((req, res) => {
@@ -110,6 +107,8 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
       return res.end(JSON.stringify({ ok: true, name, version: "1" }));
     }
     if (req.url.startsWith("/favicon?")) return serveFavicon(req, res);
+    // Learny AI relay: an allowlist of three endpoints, see learny.js.
+    if (req.url.startsWith("/learny/")) return void handleLearny(req, res, { upstream: learnyUpstream }).catch(() => { if (!res.headersSent) res.writeHead(500).end(); });
     serveStatic(req, res);
   });
   // Handshake-only liveness probe used by the client's server picker. It completes the upgrade and closes

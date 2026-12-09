@@ -1,12 +1,11 @@
 import { el } from "./dom.js";
-import { resolveRoute, titleFor } from "./tabs.js";
-
-export { resolveRoute };
+import { internalKey, titleFor } from "./tabs.js";
 
 const LOADERS = {
   newtab: () => import("../pages/newtab.js"),
   effects: () => import("../pages/effects.js"),
-  games: () => import("../pages/games.js"),
+  games: () => import("../pages/soon.js").then((m) => m.soonPage("Games", "gamepad-2")),
+  movies: () => import("../pages/soon.js").then((m) => m.soonPage("Movies", "clapperboard")),
   ai: () => import("../pages/ai.js"),
 };
 
@@ -24,7 +23,7 @@ function placeholder(url) {
 
 // Resolves a page module for a URL: internal stxry:// pages by dynamic import (placeholder if it fails), web URLs to pages/web.js.
 export async function loadPage(url) {
-  const key = resolveRoute(url).page;
+  const key = internalKey(url);
   if (!key) return import("../pages/web.js");
   const loader = LOADERS[key];
   if (!loader) return placeholder(url);

@@ -3,6 +3,7 @@ import { chipState } from "./tabs.js";
 
 const BUTTONS = [
   { label: "Games", icon: "gamepad-2", open: "stxry://games" },
+  { label: "Movies", icon: "clapperboard", open: "stxry://movies" },
   { label: "Effects", icon: "audio-lines", open: "stxry://effects" },
   { label: "AI", icon: "sparkles", open: "stxry://ai" },
   { label: "Settings", icon: "settings", action: "settings" },

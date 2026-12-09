@@ -9,7 +9,7 @@ export const SEARCH_ENGINES = {
   ask: "https://www.ask.com/web?q=%s",
 };
 
-const INTERNAL = /^stxry:\/\/[a-z]+(\/[a-z0-9]+)?$/;
+const INTERNAL = /^stxry:\/\/[a-z]+$/;
 const HOST = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d{1,5})?(\/.*)?$/i;
 const IP = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/;
 
