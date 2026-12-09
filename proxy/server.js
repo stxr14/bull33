@@ -36,6 +36,8 @@ wisp.options.dns_method = async (host) => {
   return r.address;
 };
 
+const GAMES_CSP = `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors ${ORIGIN}`;
+
 async function serveStatic(req, res) {
   let pathname;
   try { pathname = decodeURIComponent(new URL(req.url, "http://x").pathname); } catch { pathname = null; }
@@ -50,6 +52,8 @@ async function serveStatic(req, res) {
         const body = await readFile(file);
         const headers = { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
         if (prefix === "/" && rel === "index.html") headers["Content-Security-Policy"] = `frame-ancestors ${ORIGIN}`;
+        // Built-in games: framed only by stxry, inline script/style allowed, nothing else (no network, no embedding of others).
+        if (prefix === "/" && rel.startsWith("games/") && path.extname(file) === ".html") headers["Content-Security-Policy"] = GAMES_CSP;
         if (prefix === "/" && rel === "sw.js") headers["Service-Worker-Allowed"] = "/";
         res.writeHead(200, headers).end(body);
         return;

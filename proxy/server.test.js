@@ -45,6 +45,17 @@ test("frame page is locked to stxry", async () => {
   expect(r.headers.get("referrer-policy")).toBe("no-referrer");
 });
 
+test("game pages allow only stxry framing and inline scripts, scoped to /games/", async () => {
+  const r = await fetch(`${base}/games/snake.html`);
+  expect(r.status).toBe(200);
+  expect(r.headers.get("content-type")).toContain("text/html");
+  const csp = r.headers.get("content-security-policy");
+  expect(csp).toContain("frame-ancestors https://cdn.jsdelivr.net");
+  expect(csp).toContain("script-src 'unsafe-inline'");
+  expect(csp).toContain("default-src 'none'");
+  expect((await fetch(`${base}/`)).headers.get("content-security-policy")).not.toContain("unsafe-inline");
+});
+
 test("listens on loopback only", () => {
   expect(srv.address().address).toBe("127.0.0.1");
 });

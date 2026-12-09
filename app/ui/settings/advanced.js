@@ -83,7 +83,7 @@ export function renderAdvanced(ctx, api, notice) {
   );
 
   return section("Advanced",
-    row("Search engine", select("Search engine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave"]], s.engine, (v) => { msg.clear(); saveSettings({ engine: v }); }, () => msg.error(SAVE_FAILED))),
+    row("Search engine", select("Search engine", [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["brave", "Brave"], ["yahoo", "Yahoo"], ["startpage", "Startpage"], ["ecosia", "Ecosia"], ["ask", "Ask"]], s.engine, (v) => { msg.clear(); saveSettings({ engine: v }); }, () => msg.error(SAVE_FAILED))),
     row("Open shortcuts in", segmented("Open shortcuts in", [["current", "Current tab"], ["new", "New tab"]], s.shortcutTarget, (v) => { msg.clear(); saveSettings({ shortcutTarget: v }); }, () => msg.error(SAVE_FAILED))),
     row("Restore tabs on start", toggle("Restore tabs on start", s.restoreTabs, (v) => { msg.clear(); saveSettings(v ? { restoreTabs: true } : { restoreTabs: false, savedTabs: [] }); }, () => msg.error(SAVE_FAILED)), "Reopens the tabs you had open"),
     el("h4", "sm-sub", { text: "Shortcuts" }), list, addRow, scMsg.el,

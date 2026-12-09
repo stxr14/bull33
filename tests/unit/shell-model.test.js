@@ -8,6 +8,9 @@ describe("titleFor", () => {
     expect(titleFor("stxry://ai")).toBe("AI");
     expect(titleFor("stxry://games")).toBe("Games");
     expect(titleFor("stxry://nope")).toBe("stxry");
+    expect(titleFor("stxry://games/snake")).toBe("Snake");
+    expect(titleFor("stxry://games/2048")).toBe("2048");
+    expect(titleFor("stxry://games/nope")).toBe("Games");
   });
   it("uses hostname for web urls", () => { expect(titleFor("https://example.com/a?b=1")).toBe("example.com"); });
 });

@@ -1,14 +1,33 @@
 // Pure helpers for the shell (no DOM), unit tested in tests/unit/shell-model.test.js.
 export const PAGE_TITLES = { newtab: "New Tab", effects: "Effects", ai: "AI", games: "Games" };
 
-export function internalKey(url) {
-  const m = /^stxry:\/\/([a-z]+)$/.exec(String(url));
-  return m ? m[1] : null;
+import { GAMES, gameById } from "../lib/games.js";
+
+// stxry://<page> or stxry://<page>/<sub> (e.g. stxry://games/snake).
+export function internalRoute(url) {
+  const m = /^stxry:\/\/([a-z]+)(?:\/([a-z0-9]+))?$/.exec(String(url));
+  return m ? { key: m[1], sub: m[2] ?? null } : null;
 }
 
+// Pure URL -> route. stxry://games/<id> is the games page in game mode; unknown ids fall back to the hub.
+export function resolveRoute(url) {
+  const r = internalRoute(url);
+  if (!r) return { page: null, mode: "web" };
+  if (r.key === "games") {
+    const game = r.sub ? gameById(r.sub) : null;
+    return game ? { page: "games", mode: "game", game: game.id } : { page: "games", mode: "hub" };
+  }
+  return { page: r.key, mode: "page" };
+}
+
+export function internalKey(url) { return internalRoute(url)?.key ?? null; }
+
 export function titleFor(url) {
-  const key = internalKey(url);
-  if (key) return PAGE_TITLES[key] ?? "stxry";
+  const r = internalRoute(url);
+  if (r) {
+    if (r.key === "games" && r.sub) return GAMES.find((g) => g.id === r.sub)?.name ?? PAGE_TITLES.games;
+    return PAGE_TITLES[r.key] ?? "stxry";
+  }
   try { return new URL(url).hostname || String(url); } catch { return String(url); }
 }
 

@@ -52,7 +52,7 @@ const isHttpsUrl = (v) => { try { return new URL(v).protocol === "https:"; } cat
 // Tabs worth restoring: web pages and stxry:// pages only.
 export const isRestorableUrl = (v) => {
   if (typeof v !== "string" || v.length > 4000) return false;
-  if (/^stxry:\/\/[a-z]+$/.test(v)) return true;
+  if (/^stxry:\/\/[a-z]+(\/[a-z0-9]+)?$/.test(v)) return true;
   try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; }
 };
 
@@ -69,7 +69,7 @@ const RULES = {
   aboutBlankCloak: isBool, blobCloak: isBool, preventClose: isBool,
   devtoolsLock: isBool, clearHistoryOnClose: isBool, askPrompts: isBool,
   disguise: (v) => v && typeof v.title === "string" && typeof v.icon === "string" && v.title.length <= 80 && v.icon.length <= 2048,
-  engine: oneOf("google", "duckduckgo", "bing", "brave"),
+  engine: oneOf("google", "duckduckgo", "bing", "brave", "yahoo", "startpage", "ecosia", "ask"),
   servers: (v) => Array.isArray(v) && v.length >= 1 && v.length <= MAX_SERVERS && v.every(isHttpsUrl),
   shortcuts: (v) => Array.isArray(v) && v.length <= 48 && v.every((s) => s && typeof s.name === "string" && s.name.length <= 40 && isHttpsUrl(s.url) && typeof s.icon === "string"),
   shortcutTarget: oneOf("current", "new"),

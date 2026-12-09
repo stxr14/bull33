@@ -3,9 +3,13 @@ export const SEARCH_ENGINES = {
   duckduckgo: "https://duckduckgo.com/?q=%s",
   bing: "https://www.bing.com/search?q=%s",
   brave: "https://search.brave.com/search?q=%s",
+  yahoo: "https://search.yahoo.com/search?p=%s",
+  startpage: "https://www.startpage.com/do/search?q=%s",
+  ecosia: "https://www.ecosia.org/search?q=%s",
+  ask: "https://www.ask.com/web?q=%s",
 };
 
-const INTERNAL = /^stxry:\/\/[a-z]+$/;
+const INTERNAL = /^stxry:\/\/[a-z]+(\/[a-z0-9]+)?$/;
 const HOST = /^([a-z0-9-]+\.)+[a-z]{2,}(:\d{1,5})?(\/.*)?$/i;
 const IP = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/;
 

@@ -1,5 +1,7 @@
 import { el } from "./dom.js";
-import { internalKey, titleFor } from "./tabs.js";
+import { resolveRoute, titleFor } from "./tabs.js";
+
+export { resolveRoute };
 
 const LOADERS = {
   newtab: () => import("../pages/newtab.js"),
@@ -22,7 +24,7 @@ function placeholder(url) {
 
 // Resolves a page module for a URL: internal stxry:// pages by dynamic import (placeholder if it fails), web URLs to pages/web.js.
 export async function loadPage(url) {
-  const key = internalKey(url);
+  const key = resolveRoute(url).page;
   if (!key) return import("../pages/web.js");
   const loader = LOADERS[key];
   if (!loader) return placeholder(url);

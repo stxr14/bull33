@@ -44,3 +44,14 @@ describe("toNavigation edge cases", () => {
     expect(toNavigation("http://127.0.0.1", "google").url).toContain("google.com/search");
   });
 });
+
+import { toNavigation as nav2 } from "../../app/lib/url.js";
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+d2("extra search engines", () => {
+  i2.each([
+    ["yahoo", "https://search.yahoo.com/search?p=a%20b"],
+    ["startpage", "https://www.startpage.com/do/search?q=a%20b"],
+    ["ecosia", "https://www.ecosia.org/search?q=a%20b"],
+    ["ask", "https://www.ask.com/web?q=a%20b"],
+  ])("%s", (engine, url) => e2(nav2("a b", engine).url).toBe(url));
+});

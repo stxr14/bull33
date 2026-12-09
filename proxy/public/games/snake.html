@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Snake</title>
+<style>
+  :root { --text: #e6f1ff; --muted: #8fb3e0; --accent: #7cc4ff; --glass: rgba(22, 48, 90, 0.55); --line: rgba(124, 196, 255, 0.2); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; color: var(--text); font: 14px/1.4 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: radial-gradient(120% 90% at 50% 0%, #1d63ae 0%, #0a2c57 55%, #04142b 100%); touch-action: none; user-select: none; -webkit-user-select: none; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 0; }
+  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .chips { display: flex; gap: 8px; }
+  .chip { min-width: 74px; padding: 4px 12px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); text-align: center; }
+  .chip small { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+  .chip b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .chip.bump b { animation: bump .3s ease-out; }
+  @keyframes bump { 40% { transform: scale(1.25); color: var(--accent); } }
+  main { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .board { position: relative; border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .4), 0 0 0 1px var(--line); overflow: hidden; }
+  canvas { display: block; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; background: rgba(5, 20, 44, .55); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay h2 { margin: 0; font-size: 26px; font-weight: 700; }
+  .overlay p { margin: 0 0 8px; color: var(--muted); }
+  button { font: inherit; font-weight: 600; color: #06203f; background: var(--accent); border: 0; border-radius: 12px; padding: 9px 22px; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); transition: transform .15s, filter .15s; }
+  button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  button:active { transform: scale(.97); }
+  .hint { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 11px; opacity: .8; pointer-events: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Snake</h1>
+  <div class="chips">
+    <div class="chip" id="cs"><small>Score</small><b id="score">0</b></div>
+    <div class="chip" id="cb"><small>Best</small><b id="best">0</b></div>
+  </div>
+</header>
+<main>
+  <div class="board" id="board">
+    <canvas id="cv"></canvas>
+    <div class="overlay show" id="ov"><h2 id="ovt">Snake</h2><p id="ovp">Arrow keys, WASD or swipe</p><button id="go">Play</button></div>
+  </div>
+</main>
+<div class="hint">Arrows / WASD to steer · Space to pause</div>
+<script>
+(() => {
+  const ID = "snake", KEY = "stxry.game." + ID, N = 20, S = 400, CELL = S / N;
+  const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+  const $ = (i) => document.getElementById(i);
+  const scoreEl = $("score"), bestEl = $("best"), ov = $("ov");
+  let best = 0;
+  try { best = Number(localStorage.getItem(KEY)) || 0; } catch (e) {}
+  bestEl.textContent = best;
+  const tell = (m) => { try { parent.postMessage(m, "*"); } catch (e) {} };
+
+  // ---- sizing: fixed logical 400x400, scaled to the stage and the device pixel ratio
+  let scale = 1, dpr = 1;
+  function fit() {
+    const main = document.querySelector("main"), pad = 24;
+    const side = Math.max(160, Math.floor(Math.min(main.clientWidth - pad, main.clientHeight - pad)));
+    dpr = window.devicePixelRatio || 1; scale = side / S;
+    cv.style.width = cv.style.height = side + "px";
+    cv.width = cv.height = Math.round(side * dpr);
+    ctx.setTransform(cv.width / S, 0, 0, cv.width / S, 0, 0);
+  }
+  new ResizeObserver(fit).observe(document.querySelector("main")); fit();
+
+  // ---- state
+  let snake, prev, dir, queue, food, score, step, acc, state = "ready", flash = 0, last = 0, eatFx = [];
+  const rnd = (n) => Math.floor(Math.random() * n);
+  function reset() {
+    snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }]; prev = snake.map((s) => ({ ...s }));
+    dir = { x: 1, y: 0 }; queue = []; score = 0; step = 135; acc = 0; flash = 0; eatFx = [];
+    scoreEl.textContent = 0; placeFood();
+  }
+  function placeFood() {
+    const free = [];
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if (!snake.some((s) => s.x === x && s.y === y)) free.push({ x, y });
+    food = free.length ? free[rnd(free.length)] : null;
+  }
+  function tick() {
+    if (queue.length) { const d = queue.shift(); if (d.x !== -dir.x || d.y !== -dir.y) dir = d; }
+    prev = snake.map((s) => ({ ...s }));
+    const h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    const eating = food && h.x === food.x && h.y === food.y;
+    const body = eating ? snake : snake.slice(0, -1);
+    if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || body.some((s) => s.x === h.x && s.y === h.y)) return die();
+    snake.unshift(h);
+    if (eating) {
+      prev.push({ ...prev[prev.length - 1] });
+      score++; scoreEl.textContent = score; $("cs").classList.remove("bump"); void $("cs").offsetWidth; $("cs").classList.add("bump");
+      eatFx.push({ x: food.x, y: food.y, t: 0 });
+      step = Math.max(68, step - 3);
+      placeFood();
+      if (!food) return win();
+    } else snake.pop();
+  }
+  function setBest() {
+    if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem(KEY, String(best)); } catch (e) {} }
+    tell({ type: "stxry:score", id: ID, best });
+  }
+  function die() { state = "over"; flash = 1; setBest(); show("Game over", `Score ${score}` + (score && score >= best ? " · new best!" : ""), "Play again"); }
+  function win() { state = "over"; setBest(); show("You filled the board", `Score ${score}`, "Play again"); }
+  function show(t, p, b) { $("ovt").textContent = t; $("ovp").textContent = p; $("go").textContent = b; setTimeout(() => ov.classList.add("show"), state === "over" ? 380 : 0); }
+  function start() { reset(); state = "play"; ov.classList.remove("show"); last = performance.now(); try { window.focus(); } catch (e) {} }
+  function pause(v) {
+    if (state === "play" && v) { state = "paused"; show("Paused", "Press Space to resume", "Resume"); }
+    else if (state === "paused" && !v) { state = "play"; ov.classList.remove("show"); last = performance.now(); }
+  }
+  $("go").onclick = () => (state === "paused" ? pause(false) : start());
+
+  // ---- input
+  const DIRS = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
+  function steer(x, y) {
+    if (state !== "play") return;
+    const ref = queue.length ? queue[queue.length - 1] : dir;
+    if ((x === ref.x && y === ref.y) || (x === -ref.x && y === -ref.y) || queue.length >= 2) return;
+    queue.push({ x, y });
+  }
+  addEventListener("keydown", (e) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === " " || k === "p") { e.preventDefault(); if (state === "play") pause(true); else if (state === "paused") pause(false); else if (state !== "play") start(); return; }
+    if (DIRS[k]) { e.preventDefault(); if (state === "ready" || state === "over") { if (state === "ready") start(); } steer(...DIRS[k]); }
+    else if (k === "Enter" && state !== "play" && state !== "paused") start();
+  });
+  let t0 = null;
+  addEventListener("pointerdown", (e) => { t0 = { x: e.clientX, y: e.clientY }; });
+  addEventListener("pointerup", (e) => {
+    if (!t0) return; const dx = e.clientX - t0.x, dy = e.clientY - t0.y; t0 = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0); else steer(0, Math.sign(dy));
+  });
+  addEventListener("blur", () => pause(true));
+
+  // ---- drawing
+  function drawBoard() {
+    const g = ctx.createLinearGradient(0, 0, 0, S); g.addColorStop(0, "#164f93"); g.addColorStop(1, "#0b2f5f");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) if ((x + y) & 1) { ctx.fillStyle = "rgba(255,255,255,.035)"; ctx.fillRect(x * CELL, y * CELL, CELL, CELL); }
+  }
+  function drawFood(now) {
+    if (!food) return;
+    const cx = (food.x + .5) * CELL, cy = (food.y + .5) * CELL, p = 1 + Math.sin(now / 220) * .08;
+    ctx.save(); ctx.shadowColor = "rgba(255,141,164,.9)"; ctx.shadowBlur = 14;
+    ctx.fillStyle = "#ff8da4"; ctx.beginPath(); ctx.arc(cx, cy, CELL * .32 * p, 0, 7); ctx.fill(); ctx.restore();
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.arc(cx - 2.2, cy - 2.4, 2, 0, 7); ctx.fill();
+  }
+  function drawSnake(t) {
+    const pts = snake.map((s, i) => {
+      const p = prev[i] || s;
+      return { x: (p.x + (s.x - p.x) * t + .5) * CELL, y: (p.y + (s.y - p.y) * t + .5) * CELL };
+    });
+    const dead = state === "over";
+    const g = ctx.createLinearGradient(pts[0].x, pts[0].y, pts[pts.length - 1].x, pts[pts.length - 1].y);
+    g.addColorStop(0, dead ? "#ffb3c1" : "#bfe9ff"); g.addColorStop(1, dead ? "#c2556f" : "#2f86e0");
+    ctx.save(); ctx.lineCap = ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+    ctx.strokeStyle = g; ctx.lineWidth = CELL * .74;
+    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    if (pts.length === 1) ctx.lineTo(pts[0].x + .01, pts[0].y);
+    ctx.stroke(); ctx.restore();
+    // eyes on the head, set toward the direction of travel
+    const h = pts[0], ex = dir.x, ey = dir.y, px = -ey, py = ex;
+    ctx.fillStyle = "#06203f";
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(h.x + ex * 3.4 + px * 3.6 * s, h.y + ey * 3.4 + py * 3.6 * s, 2.3, 0, 7); ctx.fill(); }
+    ctx.fillStyle = "#fff";
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(h.x + ex * 4.1 + px * 3.6 * s, h.y + ey * 4.1 + py * 3.6 * s, .8, 0, 7); ctx.fill(); }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(64, now - last); last = now;
+    if (state === "play") { acc += dt; let n = 0; while (acc >= step && state === "play" && n++ < 4) { acc -= step; tick(); } }
+    if (!snake) reset();
+    drawBoard(); drawFood(now);
+    const t = state === "play" ? Math.min(1, acc / step) : (state === "over" ? 1 : state === "paused" ? Math.min(1, acc / step) : 1);
+    drawSnake(t);
+    for (const f of eatFx) {
+      f.t += dt / 380; const r = CELL * (.4 + f.t * 1.1);
+      ctx.strokeStyle = `rgba(255,141,164,${Math.max(0, 1 - f.t)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc((f.x + .5) * CELL, (f.y + .5) * CELL, r, 0, 7); ctx.stroke();
+    }
+    eatFx = eatFx.filter((f) => f.t < 1);
+    if (flash > 0) { ctx.fillStyle = `rgba(255,120,150,${flash * .35})`; ctx.fillRect(0, 0, S, S); flash = Math.max(0, flash - dt / 400); }
+  }
+  reset(); last = performance.now(); requestAnimationFrame(frame);
+  tell({ type: "stxry:ready" });
+})();
+</script>
+</body>
+</html>
