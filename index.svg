@@ -13,10 +13,10 @@
       var here = new URL("./", document.baseURI || location.href).href;
       // On the jsDelivr branch URL, load the release named in version.json from its immutable tag URL,
       // so browsers never keep stale modules (branch files are browser-cached for a week).
-      var branch = /^https:\/\/cdn\.jsdelivr\.net\/gh\/stxr14\/main\/$/.test(here);
+      var branch = /^(https:\/\/cdn\.jsdelivr\.net\/gh\/stxr14\/[A-Za-z0-9._-]+)\/$/.exec(here);
       var pick = branch
         ? fetch(here + "version.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (v) { return v && /^v\d+\.\d+\.\d+$/.test(v.version) ? "https://cdn.jsdelivr.net/gh/stxr14/main@" + v.version + "/" : here; })
+            .then(function (v) { return v && /^v\d+\.\d+\.\d+$/.test(v.version) ? branch[1] + "@" + v.version + "/" : here; })
             .catch(function () { return here; })
         : Promise.resolve(here);
       pick.then(function (base) {
