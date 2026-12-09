@@ -6,16 +6,16 @@ const D = (y, m, d, h = 0, mi = 0, s = 0) => new Date(y, m - 1, d, h, mi, s);
 
 describe("defaultTheme", () => {
   test("boundaries", () => {
-    expect(defaultTheme(D(2026, 11, 30, 23, 59, 59))).toBe("night");
+    expect(defaultTheme(D(2026, 11, 30, 23, 59, 59))).toBe("aurora");
     expect(defaultTheme(D(2026, 12, 1))).toBe("christmas");
     expect(defaultTheme(D(2026, 12, 25, 23, 59, 59))).toBe("christmas");
-    expect(defaultTheme(D(2026, 12, 26))).toBe("night");
-    expect(defaultTheme(D(2027, 1, 1))).toBe("night");
+    expect(defaultTheme(D(2026, 12, 26))).toBe("aurora");
+    expect(defaultTheme(D(2027, 1, 1))).toBe("aurora");
   });
   test("effectiveTheme follows season only while themeAuto", () => {
     expect(effectiveTheme({ theme: "orbs", themeAuto: true }, D(2026, 12, 8))).toBe("christmas");
     expect(effectiveTheme({ theme: "orbs", themeAuto: false }, D(2026, 12, 8))).toBe("orbs");
-    expect(effectiveTheme({ theme: "christmas", themeAuto: true }, D(2027, 2, 1))).toBe("night");
+    expect(effectiveTheme({ theme: "christmas", themeAuto: true }, D(2027, 2, 1))).toBe("aurora");
   });
 });
 

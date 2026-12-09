@@ -1,9 +1,9 @@
 // Pure date helpers for the seasonal default theme and the Christmas countdown (local time).
 
-// "christmas" from Dec 1 until the end of Dec 25; "night" from Dec 26 until Nov 30.
+// "christmas" from Dec 1 until the end of Dec 25; "aurora" from Dec 26 until Nov 30.
 export function defaultTheme(now = new Date()) {
   const m = now.getMonth(), d = now.getDate();
-  return m === 11 && d <= 25 ? "christmas" : "night";
+  return m === 11 && d <= 25 ? "christmas" : "aurora";
 }
 
 // The theme actually shown: the seasonal default while themeAuto is on, else the user's pick.

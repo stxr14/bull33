@@ -23,7 +23,7 @@ test("opens from dock; theme select changes root data-theme", async ({ page }) =
   expect((await stored(page)).themeAuto).toBe(false);
   await page.locator(".sm select").selectOption("auto");
   expect((await stored(page)).themeAuto).toBe(true);
-  await expect(page.locator(".stxry-root")).toHaveAttribute("data-theme", /^(christmas|night)$/);
+  await expect(page.locator(".stxry-root")).toHaveAttribute("data-theme", /^(christmas|aurora)$/);
 });
 
 test("countdown banner shows in every section and stops when closed", async ({ page }, info) => {
