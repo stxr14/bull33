@@ -9,12 +9,22 @@
   </foreignObject>
   <script><![CDATA[
     (function () {
-      var base = new URL("./", document.baseURI || location.href).href;
-      var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
-      css.rel = "stylesheet"; css.href = base + "app/theme.css";
-      document.getElementById("stxry").appendChild(css);
-      import(base + "app/main.js").then(function (m) { return m.start(document.getElementById("stxry"), base); })
-        .catch(function (e) { document.getElementById("stxry").textContent = "stxry failed to load: " + e.message; });
+      var root = document.getElementById("stxry");
+      var here = new URL("./", document.baseURI || location.href).href;
+      // On the jsDelivr branch URL, load the release named in version.json from its immutable tag URL,
+      // so browsers never keep stale modules (branch files are browser-cached for a week).
+      var branch = /^https:\/\/cdn\.jsdelivr\.net\/gh\/stxr14\/main\/$/.test(here);
+      var pick = branch
+        ? fetch(here + "version.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (v) { return v && /^v\d+\.\d+\.\d+$/.test(v.version) ? "https://cdn.jsdelivr.net/gh/stxr14/main@" + v.version + "/" : here; })
+            .catch(function () { return here; })
+        : Promise.resolve(here);
+      pick.then(function (base) {
+        var css = document.createElementNS("http://www.w3.org/1999/xhtml", "link");
+        css.rel = "stylesheet"; css.href = base + "app/theme.css";
+        root.appendChild(css);
+        return import(base + "app/main.js").then(function (m) { return m.start(root, base); });
+      }).catch(function (e) { root.textContent = "stxry failed to load: " + e.message; });
     })();
   ]]></script>
 </svg>
