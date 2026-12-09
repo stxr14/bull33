@@ -16,7 +16,7 @@ Check it at `chrome://policy` or `edge://policy`. To undo, delete the value (`re
 
 ## Releasing an update
 
-The site is `https://cdn.jsdelivr.net/gh/stxr14/bull33/index.svg` (mirror: `stxr14/main`). The launcher reads `version.json` (never cached) and loads that release from its immutable tag URL, so visitors get updates without stale browser caches.
+The site is `https://cdn.jsdelivr.net/gh/stxr14/site/index.svg` (mirrors: `stxr14/bull33`, `stxr14/main`). The launcher reads `version.json` (never cached) and loads that release from its immutable tag URL, so visitors get updates without stale browser caches.
 
 1. `npm test` and `npm run e2e` pass.
 2. Bump `version.json` (V1.x.x: `v1.0.1`, `v1.1.0`, ...), commit, then `git tag v1.0.1`.
