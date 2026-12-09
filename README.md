@@ -13,3 +13,12 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v DeveloperToolsAvailability /t
 ```
 
 Check it at `chrome://policy` or `edge://policy`. To undo, delete the value (`reg delete "<key>" /v DeveloperToolsAvailability /f`). On school or work devices this policy is usually set by the administrator.
+
+## Releasing an update
+
+The site is `https://cdn.jsdelivr.net/gh/stxr14/main/index.svg`. The launcher reads `version.json` (never cached) and loads that release from its immutable tag URL, so visitors get updates without stale browser caches.
+
+1. `npm test` and `npm run e2e` pass.
+2. Bump `version.json` (V1.x.x: `v1.0.1`, `v1.1.0`, ...), commit, then `git tag v1.0.1`.
+3. `git push origin build:main v1.0.1`
+4. Purge: `curl https://purge.jsdelivr.net/gh/stxr14/main/version.json`
