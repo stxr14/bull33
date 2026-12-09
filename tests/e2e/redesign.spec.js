@@ -8,22 +8,26 @@ async function ready(page) {
   await expect(page.locator(".nt-name")).toHaveText("stxry browser");
 }
 
-test("tiles use real favicons with a letter-badge fallback", async ({ page }) => {
-  // Serve one favicon and fail another so both paths run without the network.
+test("tiles use proxied favicons with a letter-badge fallback", async ({ page }) => {
+  // A fake proxy serves one favicon and 404s another; nothing may reach icons.duckduckgo.com directly.
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR4nGNkYPhfz0AEYBxVSF+FIAIAANQjAV8sdh6aAAAAAElFTkSuQmCC", "base64");
-  await page.route(/icons\.duckduckgo\.com/, (route) => {
+  let direct = 0;
+  await page.route(/icons\.duckduckgo\.com/, (route) => { direct++; return route.abort(); });
+  await page.route(/proxy2\.learnyai\.net/, (r) => r.abort());
+  await page.route(/https:\/\/proxy\.learnyai\.net\/.*/, async (route) => {
     const url = route.request().url();
-    if (/www\.youtube\.com\.ico$/.test(url)) return route.fulfill({ status: 200, contentType: "image/png", body: png });
-    // a 404 placeholder image that CORS lets us inspect: must become a letter badge
-    if (/www\.instagram\.com\.ico$/.test(url)) return route.fulfill({ status: 404, contentType: "image/png", body: png, headers: { "access-control-allow-origin": "*" } });
-    return route.abort();
+    if (url.endsWith("/health")) { return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "http://127.0.0.1:8715", "access-control-allow-credentials": "true" }, body: JSON.stringify({ ok: true, version: "1", name: "Test" }) }); }
+    if (/\/favicon\?host=www\.youtube\.com$/.test(url)) return route.fulfill({ status: 200, contentType: "image/png", body: png });
+    return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
   });
+  await page.routeWebSocket(/wisp-ping/, () => { /* mocked: opens without a server */ });
   await ready(page);
   const first = page.locator(".nt-tile").first();
-  await expect(first.locator("img.nt-fav")).toHaveAttribute("src", "https://icons.duckduckgo.com/ip3/www.youtube.com.ico");
+  await expect(first.locator("img.nt-fav")).toHaveAttribute("src", "https://proxy.learnyai.net/favicon?host=www.youtube.com", { timeout: 15000 });
   await expect(first.locator("img.nt-fav")).toHaveAttribute("referrerpolicy", "no-referrer");
   await expect(page.locator(".nt-tile").nth(1).locator(".nt-badge")).toHaveText("T");
   await expect(page.locator('.nt-tile[title="Instagram"] .nt-badge')).toHaveText("I");
+  expect(direct).toBe(0);
   expect(await page.locator("text=stxr14").count()).toBe(0);
 });
 

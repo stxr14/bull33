@@ -43,10 +43,10 @@ export function siteHost(url) {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
 }
 
-// The site's real favicon, served by DuckDuckGo's icon service.
-export function faviconUrl(url) {
+// The site's real favicon, fetched server-side by the proxy (GET /favicon?host=). "" without a host or a proxy base.
+export function faviconUrl(url, base) {
   const host = siteHost(url);
-  return host ? `https://icons.duckduckgo.com/ip3/${host}.ico` : "";
+  return host && base ? `${String(base).replace(/\/$/, "")}/favicon?host=${encodeURIComponent(host)}` : "";
 }
 
 // Blue palette for letter badges shown when a favicon can't load.

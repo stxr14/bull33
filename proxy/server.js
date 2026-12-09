@@ -59,6 +59,31 @@ async function serveStatic(req, res) {
   res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found");
 }
 
+// Letters, digits, hyphens and dots; max 253 chars; at least one dot; no empty, leading-hyphen or hyphen-trailing labels.
+const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+export function isValidFaviconHost(host) { return typeof host === "string" && HOST_RE.test(host); }
+const FAVICON_MAX = 100 * 1024;
+
+// GET /favicon?host=<hostname>: fetches DuckDuckGo's icon server-side so the browser never contacts a third party.
+async function serveFavicon(req, res) {
+  const host = new URL(req.url, "http://x").searchParams.get("host");
+  const notFound = () => res.writeHead(404, { "Content-Type": "text/plain", "Access-Control-Allow-Origin": ORIGIN }).end("Not found");
+  if (!isValidFaviconHost(host)) return notFound();
+  try {
+    // No cookies or credentials are sent, and none of the caller's headers are forwarded.
+    const up = await fetch(`https://icons.duckduckgo.com/ip3/${host.toLowerCase()}.ico`, { signal: AbortSignal.timeout(5000), headers: { "User-Agent": "stxry-proxy" }, credentials: "omit" });
+    const type = up.headers.get("content-type") ?? "";
+    if (!up.ok || !/^image\//i.test(type) || !up.body) return notFound();
+    const chunks = []; let total = 0;
+    for await (const c of up.body) {
+      total += c.length;
+      if (total > FAVICON_MAX) { up.body.cancel?.().catch(() => {}); return notFound(); }
+      chunks.push(c);
+    }
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": ORIGIN, "X-Content-Type-Options": "nosniff" }).end(Buffer.concat(chunks));
+  } catch { notFound(); }
+}
+
 const DEFAULT_HOSTS = "proxy.learnyai.net,proxy2.learnyai.net";
 
 // The Wisp socket is only usable from this proxy's own frame page. Cloudflare Access is cookie based, so
@@ -80,6 +105,7 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Credentials": "true" });
       return res.end(JSON.stringify({ ok: true, name, version: "1" }));
     }
+    if (req.url.startsWith("/favicon?")) return serveFavicon(req, res);
     serveStatic(req, res);
   });
   // Handshake-only liveness probe used by the client's server picker. It completes the upgrade and closes

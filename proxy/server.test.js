@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { test, expect, beforeAll, afterAll } from "vitest";
 import net from "node:net";
-import { createServer } from "./server.js";
+import { createServer, isValidFaviconHost } from "./server.js";
 import { client as wispClient } from "@mercuryworkshop/wisp-js/client";
 import WebSocket from "ws";
 
@@ -163,4 +163,17 @@ test("wisp-ping: an invalid frame does not take the proxy down", async () => {
   });
   const r = await fetch(`${base}/health`);
   expect(r.status).toBe(200);
+});
+
+test("favicon host validation", () => {
+  for (const ok of ["youtube.com", "www.youtube.com", "a-b.example.co.uk", "x1.io", "WWW.Example.COM"]) expect(isValidFaviconHost(ok), ok).toBe(true);
+  for (const bad of ["", "localhost", "a..b.com", "-a.com", "a-.com", "a.com/", "a.com:80", "a b.com", "a.com?x=1", "evil.com/../x", "a_b.com", "exa\u00e9mple.com", `${"a".repeat(64)}.com`, `${"a.".repeat(127)}com`, null, undefined, 5]) expect(isValidFaviconHost(bad), String(bad)).toBe(false);
+});
+
+test("favicon endpoint rejects bad hosts without touching the network", async () => {
+  for (const q of ["", "?host=", "?host=localhost", "?host=a.com%2Fx", "?host=127.0.0.1%00.com"]) {
+    const r = await fetch(`${base}/favicon${q || "?"}`);
+    expect(r.status, q).toBe(404);
+    expect(r.headers.get("access-control-allow-origin")).toBe("https://cdn.jsdelivr.net");
+  }
 });

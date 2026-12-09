@@ -3,24 +3,24 @@ import { faviconUrl, fallbackBadge } from "../ui/icons.js";
 import { toNavigation } from "../lib/url.js";
 import { saveSettings, onSettings } from "../lib/settings.js";
 
-// Builds a shortcut face: the site's real favicon, swapped for a letter badge if it fails or comes back blank.
-function siteFace(s) {
+// Builds a shortcut face: the site's favicon via the proxy, or a letter badge when there is no proxy yet, it fails, or it is blank.
+// face.load(base) is called again when a proxy becomes current.
+function siteFace(s, base) {
   const face = el("span", "nt-tile-face");
   const badge = () => {
     const b = fallbackBadge(s.name, s.url);
-    const n = el("span", "nt-badge", { text: b.letter, style: `background:${b.color}` });
-    face.replaceChildren(n);
+    face.replaceChildren(el("span", "nt-badge", { text: b.letter, style: `background:${b.color}` }));
   };
-  const src = faviconUrl(s.url);
-  if (!src) { badge(); return face; }
-  const img = el("img", "nt-fav", { src, alt: "", width: "28", height: "28", referrerpolicy: "no-referrer", loading: "lazy", decoding: "async" });
-  img.addEventListener("error", badge, { once: true });
-  img.addEventListener("load", () => { if (img.naturalWidth <= 1) badge(); else face.classList.add("loaded"); }, { once: true });
-  face.append(img);
-  // DuckDuckGo answers unknown hosts with a 404 placeholder image; when CORS lets us see the status, show the badge instead.
-  fetch(src, { mode: "cors", referrerPolicy: "no-referrer" })
-    .then((res) => { if (!res.ok) badge(); })
-    .catch(() => { /* CORS blocked: keep the plain <img> behaviour */ });
+  face.load = (b) => {
+    const src = faviconUrl(s.url, b);
+    if (!src) { badge(); return; }
+    const img = el("img", "nt-fav", { src, alt: "", width: "28", height: "28", referrerpolicy: "no-referrer", loading: "lazy", decoding: "async" });
+    img.addEventListener("error", badge, { once: true });
+    img.addEventListener("load", () => { if (img.naturalWidth <= 1) badge(); else face.classList.add("loaded"); }, { once: true });
+    face.classList.remove("loaded");
+    face.replaceChildren(img);
+  };
+  face.load(base);
   return face;
 }
 
@@ -89,13 +89,30 @@ export function mount(container, ctx) {
     grid.style.setProperty("--cols", String(list.length <= 8 ? 4 : 6)); // 8 tiles read best as two rows of 4
     grid.replaceChildren(...list.map((s, i) => {
       const tile = el("button", "nt-tile", { type: "button", title: s.name, style: `--i:${i}` });
-      tile.append(siteFace(s), el("span", "nt-tile-label", { text: s.name }));
+      tile.append(siteFace(s, ctx.servers?.current?.base), el("span", "nt-tile-label", { text: s.name }));
       tile.addEventListener("click", () => openShortcut(s.url));
       tile.addEventListener("contextmenu", (e) => { e.preventDefault(); showMenu(e.clientX, e.clientY, s); });
       return tile;
     }));
   }
   renderTiles();
+  // Real icons come through the proxy: reload the faces whenever a different server becomes current (ctx.servers may appear late).
+  let lastBase = ctx.servers?.current?.base, offServers = null, serverPoll = 0;
+  const reloadFaces = () => {
+    const base = ctx.servers?.current?.base;
+    if (base === lastBase) return;
+    lastBase = base;
+    for (const f of grid.querySelectorAll(".nt-tile-face")) f.load?.(base);
+  };
+  const watchServers = () => { offServers = ctx.servers.onChange(reloadFaces); reloadFaces(); };
+  if (ctx.servers) watchServers();
+  else {
+    let tries = 0;
+    serverPoll = setInterval(() => {
+      if (ctx.servers) { clearInterval(serverPoll); serverPoll = 0; watchServers(); }
+      else if (++tries > 240) { clearInterval(serverPoll); serverPoll = 0; }
+    }, 500);
+  }
   let lastList = JSON.stringify(ctx.settings.shortcuts ?? []);
   const offSettings = onSettings((s) => {
     const sig = JSON.stringify(s.shortcuts ?? []);
@@ -120,7 +137,7 @@ export function mount(container, ctx) {
   return {
     title: "New Tab",
     unmount() {
-      clearTimeout(enterTimer); clearInterval(clockTimer);
+      clearTimeout(enterTimer); clearInterval(clockTimer); clearInterval(serverPoll); offServers?.();
       offSettings();
       document.removeEventListener("pointerdown", onDocDown, true);
       document.removeEventListener("keydown", onKey);

@@ -160,7 +160,6 @@ test.describe("appearance settings", () => {
 const THEME_SHOTS = ["aurora", "ocean", "galaxy", "snowfall"];
 test("r2 screenshots", async ({ page }, info) => {
   test.skip(info.project.name === "phone");
-  await page.route(/icons\.duckduckgo\.com/, (r) => r.continue());
   await ready(page);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${SHOTS}/r2-newtab.png` });

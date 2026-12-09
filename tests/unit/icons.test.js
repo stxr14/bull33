@@ -27,8 +27,9 @@ describe("site icons", () => {
     expect(siteHost("not a url")).toBe("");
   });
   it("builds the DuckDuckGo favicon URL", () => {
-    expect(faviconUrl("https://www.youtube.com")).toBe("https://icons.duckduckgo.com/ip3/www.youtube.com.ico");
-    expect(faviconUrl("nope")).toBe("");
+    expect(faviconUrl("https://www.youtube.com", "https://proxy.example.com/")).toBe("https://proxy.example.com/favicon?host=www.youtube.com");
+    expect(faviconUrl("https://www.youtube.com")).toBe("");
+    expect(faviconUrl("nope", "https://p.example.com")).toBe("");
   });
   it("gives a stable first-letter badge in the blue palette", () => {
     const a = fallbackBadge("Kick", "https://kick.com");
