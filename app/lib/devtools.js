@@ -9,8 +9,10 @@ const TOOLBAR = 200;   // browser chrome above the page (tabs, address bar, book
 export function looksDocked({ outerWidth: ow, innerWidth: iw, outerHeight: oh, innerHeight: ih, fullscreen = false } = {}) {
   if (fullscreen || !(ow > 0 && iw > 0 && oh > 0 && ih > 0)) return false;
   const rw = ow / iw, rh = oh / ih;
-  const side = ow - iw > GAP && rw - rh > 0.1;
-  const bottom = oh - ih > GAP && oh - ih * rw > TOOLBAR;
+  // Docked DevTools leave the page a real share of the window; a page far smaller than its window
+  // (embedded webviews, app panes) is not DevTools.
+  const side = ow - iw > GAP && rw - rh > 0.1 && iw / ow >= 0.4;
+  const bottom = oh - ih > GAP && oh - ih * rw > TOOLBAR && ih / oh >= 0.3;
   return side || bottom;
 }
 

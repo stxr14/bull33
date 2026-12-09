@@ -54,3 +54,12 @@ test("simulate trips once and stays tripped", () => {
   expect(lock.tripped).toBe(true);
   lock.destroy();
 });
+
+import { looksDocked as ld2 } from "../../app/lib/devtools.js";
+import { it as it2, expect as ex2 } from "vitest";
+it2("ignores an embedded pane far smaller than its window", () => {
+  ex2(ld2({ outerWidth: 3440, innerWidth: 1024, outerHeight: 1440, innerHeight: 768 })).toBe(false);
+});
+it2("still detects a normal side dock", () => {
+  ex2(ld2({ outerWidth: 1920, innerWidth: 1200, outerHeight: 1080, innerHeight: 960 })).toBe(true);
+});
