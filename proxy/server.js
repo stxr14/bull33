@@ -10,6 +10,7 @@ import net from "node:net";
 import { WebSocketServer } from "ws";
 import { isBlockedAddress, resolveAndCheck } from "./netguard.js";
 import { handleLearny, LEARNY_UPSTREAM } from "./learny.js";
+import { handleSounds } from "./sounds.js";
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -129,6 +130,8 @@ export function createServer({ port = 8730, name = "home", quiet = false, hosts 
       return res.end(JSON.stringify({ ok: true, name, version: "1" }));
     }
     if (req.url.startsWith("/favicon?")) return serveFavicon(req, res);
+    // Soundboard for stxry://effects: myinstants lists and mp3s, see sounds.js.
+    if (req.url === "/sounds" || req.url.startsWith("/sounds?") || req.url.startsWith("/sound?")) return void handleSounds(req, res, { origin: ORIGIN }).catch(() => { if (!res.headersSent) res.writeHead(500).end(); });
     // Learny AI relay: an allowlist of three endpoints, see learny.js.
     if (req.url.startsWith("/learny/")) return void handleLearny(req, res, { upstream: learnyUpstream }).catch(() => { if (!res.headersSent) res.writeHead(500).end(); });
     serveStatic(req, res);
