@@ -1,9 +1,12 @@
 import { el, icon } from "../ui/dom.js";
+import { isNsfw } from "../lib/nsfw.js";
+import { onSettings } from "../lib/settings.js";
 
 // Effects: stxry's own soundboard. The list (myinstants trending, or a search) and every mp3 come through the
 // proxy's /sounds and /sound routes, so nothing here talks to a third party directly.
 const VOLUME_KEY = "stxry.fxVolume";
 const DEBOUNCE_MS = 280;
+const UNLOCK_MS = 2000;
 
 export function readVolume() {
   try { const v = Number(localStorage.getItem(VOLUME_KEY)); return Number.isFinite(v) && v >= 0 && v <= 1 && localStorage.getItem(VOLUME_KEY) !== null ? v : 0.7; } catch { return 0.7; }
@@ -72,9 +75,26 @@ export function mount(container, ctx) {
   const say = (text, kind = "") => { status.textContent = text; status.setAttribute("data-kind", kind); };
 
   function tileFor(s, b, i) {
-    const t = el("button", "fx-tile", { type: "button", role: "listitem", title: s.name });
+    const nsfw = isNsfw(s.name);
+    const t = el("button", nsfw ? "fx-tile fx-nsfw" : "fx-tile", { type: "button", role: "listitem", title: nsfw && !page.classList.contains("fx-allow") ? "NSFW sound" : s.name });
     t.style.setProperty("--i", String(i % 36));
-    t.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
+    if (nsfw) {
+      // Inappropriate names: solid red, contents blurred, an NSFW tag on top. Still playable.
+      const blur = el("span", "fx-blur", { "aria-hidden": "true" });
+      blur.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
+      t.setAttribute("aria-label", t.getAttribute("title"));
+      t.append(blur, el("span", "fx-tag", { text: "NSFW" }));
+      // Hovering for 2 s unlocks just this tile (it stays unlocked); the tag fills up while you hold.
+      let hold = 0;
+      const unlock = () => { t.classList.remove("holding"); t.classList.add("fx-open"); t.setAttribute("title", s.name); t.setAttribute("aria-label", s.name); };
+      t.addEventListener("pointerenter", () => {
+        if (t.classList.contains("fx-open")) return;
+        clearTimeout(hold); t.classList.add("holding");
+        hold = setTimeout(unlock, UNLOCK_MS);
+      });
+      t.addEventListener("pointerleave", () => { clearTimeout(hold); t.classList.remove("holding"); });
+      t.dataset.name = s.name;
+    } else t.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
     t.addEventListener("click", () => play(t, b + s.sound));
     return t;
   }
@@ -125,6 +145,18 @@ export function mount(container, ctx) {
     else wait = setInterval(() => { if (ctx.servers) { clearInterval(wait); wait = 0; attach(); if (base()) restart(); } }, 500);
   }
 
+  // Allow NSFW (Settings > Privacy, off by default) drops the red/blur treatment for every tile, live.
+  const applyNsfw = (s) => {
+    const allow = s?.allowNsfw === true;
+    page.classList.toggle("fx-allow", allow);
+    for (const t of grid.querySelectorAll(".fx-nsfw:not(.fx-open)")) {
+      const label = allow ? t.dataset.name : "NSFW sound";
+      t.setAttribute("title", label); t.setAttribute("aria-label", label);
+    }
+  };
+  applyNsfw(ctx.settings);
+  const offSettings = onSettings(applyNsfw);
+
   loadMore();
 
   return {
@@ -133,7 +165,7 @@ export function mount(container, ctx) {
     unmount() {
       destroyed = true; seq++;
       clearTimeout(debounce); clearInterval(wait);
-      io.disconnect(); offChange?.(); stopAll();
+      io.disconnect(); offChange?.(); offSettings?.(); stopAll();
       page.remove();
     },
   };

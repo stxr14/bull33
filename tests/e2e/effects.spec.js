@@ -100,3 +100,72 @@ test("one sound at a time: clicking the playing tile stops it, clicking another 
   expect(await playingCount()).toBe(0);
   expect(await page.evaluate(() => window.__audios.length)).toBe(2); // the stop click started nothing new
 });
+test("tiles with inappropriate names are red, blurred and tagged NSFW, and still play", async ({ page }) => {
+  await page.route(/proxy2\.learnyai\.net/, (r) => r.abort());
+  await page.route(/https:\/\/proxy\.learnyai\.net\/.*/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/health") return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ ok: true, version: "1", name: "Test" }) });
+    if (url.pathname === "/sounds") return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ more: false, sounds: [
+      { name: "VINE BOOM", sound: "/sound?p=%2Fmedia%2Fsounds%2Fa.mp3" }, { name: "what the f*ck", sound: "/sound?p=%2Fmedia%2Fsounds%2Fb.mp3" }, { name: "Samsung Bass", sound: "/sound?p=%2Fmedia%2Fsounds%2Fc.mp3" } ] }) });
+    return route.fulfill({ status: 200, contentType: "audio/mpeg", headers: CORS, body: Buffer.alloc(0) });
+  });
+  await page.routeWebSocket(/wisp-ping/, () => {});
+  await openEffects(page);
+  const tiles = page.locator(".fx-tile");
+  await expect(tiles).toHaveCount(3, { timeout: 15000 });
+  await expect(page.locator(".fx-nsfw")).toHaveCount(1);
+  const bad = tiles.nth(1);
+  await expect(bad).toHaveClass(/fx-nsfw/);
+  await expect(bad.locator(".fx-tag")).toHaveText("NSFW");
+  await expect(bad).toHaveAttribute("title", "NSFW sound");
+  expect(await bad.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(215, 38, 61)");
+  expect(await bad.locator(".fx-blur").evaluate((e) => getComputedStyle(e).filter)).toContain("blur");
+  const req = page.waitForRequest((r) => r.url().includes("%2Fb.mp3"));
+  await bad.click();
+  await req;
+});
+async function nsfwBoard(page) {
+  await page.route(/proxy2\.learnyai\.net/, (r) => r.abort());
+  await page.route(/https:\/\/proxy\.learnyai\.net\/.*/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/health") return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ ok: true, version: "1", name: "Test" }) });
+    if (url.pathname === "/sounds") return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ more: false, sounds: [
+      { name: "f*ck one", sound: "/sound?p=%2Fmedia%2Fsounds%2Fa.mp3" }, { name: "shit two", sound: "/sound?p=%2Fmedia%2Fsounds%2Fb.mp3" }, { name: "clean", sound: "/sound?p=%2Fmedia%2Fsounds%2Fc.mp3" } ] }) });
+    return route.fulfill({ status: 200, contentType: "audio/mpeg", headers: CORS, body: Buffer.alloc(0) });
+  });
+  await page.routeWebSocket(/wisp-ping/, () => {});
+  await openEffects(page);
+  await expect(page.locator(".fx-nsfw")).toHaveCount(2, { timeout: 15000 });
+}
+
+test("hovering an NSFW tile for 2 seconds unlocks only that tile, and it stays unlocked", async ({ page }) => {
+  await nsfwBoard(page);
+  const [a, b] = [page.locator(".fx-nsfw").nth(0), page.locator(".fx-nsfw").nth(1)];
+  await a.hover();
+  await page.waitForTimeout(800);
+  await page.locator(".fx-search-input").hover(); // left too early: still locked
+  await expect(a).not.toHaveClass(/fx-open/);
+  await a.hover();
+  await expect(a).toHaveClass(/fx-open/, { timeout: 3000 });
+  await expect(a).toHaveAttribute("title", "f*ck one");
+  await expect.poll(() => a.locator(".fx-blur").evaluate((e) => getComputedStyle(e).filter)).toBe("none");
+  await expect(a.locator(".fx-tag")).toBeHidden();
+  await page.locator(".fx-search-input").hover();
+  await expect(a).toHaveClass(/fx-open/);
+  await expect(b).not.toHaveClass(/fx-open/);
+  expect(await b.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(215, 38, 61)");
+});
+
+test("Allow NSFW (off by default) shows every tile normally, live", async ({ page }) => {
+  await nsfwBoard(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("stxry.settings") || "{}").allowNsfw ?? false)).toBe(false);
+  await page.locator('.dock-btn[data-open="stxry://settings"], .dock-btn[aria-label="Settings"], .dock-btn:has-text("Settings")').first().click();
+  await page.getByRole("button", { name: "Privacy" }).click();
+  await page.getByRole("switch", { name: "Allow NSFW" }).click();
+  await page.keyboard.press("Escape");
+  const a = page.locator(".fx-nsfw").first();
+  await expect(page.locator(".fx")).toHaveClass(/fx-allow/);
+  await expect(a.locator(".fx-tag")).toBeHidden();
+  await expect.poll(() => a.locator(".fx-blur").evaluate((e) => getComputedStyle(e).filter)).toBe("none");
+  await expect(a).toHaveAttribute("title", "f*ck one");
+});

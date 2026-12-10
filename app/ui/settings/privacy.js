@@ -48,6 +48,7 @@ export function renderPrivacy(ctx) {
     el("p", "sm-note", { text: "If your browser blocks pop-ups when stxry starts, the cloak can't run automatically." }),
     row("Prevent Close", toggle("Prevent Close", s.preventClose, (v) => { msg.clear(); saveSettings({ preventClose: v }); }, () => msg.error(SAVE_FAILED)), "Asks before this tab closes"),
     row("Ask before downloads/pop-ups", toggle("Ask before downloads/pop-ups", s.askPrompts, (v) => { msg.clear(); saveSettings({ askPrompts: v }); }, () => msg.error(SAVE_FAILED)), "When off, pop-ups are blocked and downloads allowed"),
+    row("Allow NSFW", toggle("Allow NSFW", s.allowNsfw === true, (v) => { msg.clear(); saveSettings({ allowNsfw: v }); }, () => msg.error(SAVE_FAILED)), "Shows inappropriate soundboard names normally instead of red and blurred"),
     row("Clear history on close", toggle("Clear history on close", s.clearHistoryOnClose, (v) => { msg.clear(); saveSettings({ clearHistoryOnClose: v }); }, () => msg.error(SAVE_FAILED)), "Forgets open tabs when stxry closes"),
     row("Tab disguise", disguise, "Title and icon shown on the browser tab"),
     bad.el,
