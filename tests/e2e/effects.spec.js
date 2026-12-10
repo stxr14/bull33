@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures.js";
 
 const ORIGIN = "http://127.0.0.1:8715";
-const TARGET = "https://www.myinstants.com/en/index/us/";
+const TARGET = "https://www.voicy.network/";
 
 // A fake proxy whose frame page reports a navigation to the real site, like a proxied page would.
 async function fakeProxy(page) {
@@ -10,7 +10,7 @@ async function fakeProxy(page) {
     if (route.request().url().endsWith("/health")) return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": ORIGIN, "access-control-allow-credentials": "true" }, body: JSON.stringify({ ok: true, version: "1", name: "Test" }) });
     return route.fulfill({ status: 200, contentType: "text/html", body: `<!doctype html><title>frame</title><script>
       parent.postMessage({ type: "stxry:ready" }, ${JSON.stringify(ORIGIN)});
-      parent.postMessage({ type: "stxry:nav", url: "https://www.myinstants.com/en/other/", title: "Other page" }, ${JSON.stringify(ORIGIN)});
+      parent.postMessage({ type: "stxry:nav", url: "https://www.voicy.network/other/", title: "Other page" }, ${JSON.stringify(ORIGIN)});
     </script>` });
   });
   await page.routeWebSocket(/wisp-ping/, () => { /* mocked: opens without a server */ });

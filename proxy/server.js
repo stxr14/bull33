@@ -32,7 +32,10 @@ wisp.options.stream_limit_total = 400;
 wisp.options.port_whitelist = [80, 443];
 // wisp tests each hostname_blacklist entry with entry.test(hostname); a duck-typed entry lets netguard
 // vet literal-IP targets too (this covers ranges wisp's own list lacks, such as NAT64 64:ff9b::/96).
-wisp.options.hostname_blacklist = [{ test: (host) => net.isIP(host) !== 0 && isBlockedAddress(host) }];
+// Ad networks: their full-page ads and "ad recovery" scripts break pages through the proxy (grey vignettes,
+// scrambled stylesheets), so the proxy refuses them like an ad blocker would.
+export const AD_HOSTS = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|adservice\.google\.com|googletagservices\.com|html-load\.cc|html-load\.com|content-loader\.com|amazon-adsystem\.com|adnxs\.com|pubmatic\.com|rubiconproject\.com|criteo\.com|criteo\.net|taboola\.com|outbrain\.com|id5-sync\.com|confiant-integrations\.net|casalemedia\.com|openx\.net|3lift\.com|sharethrough\.com|adsrvr\.org|moatads\.com|fuseplatform\.net|ezoic\.net|ezojs\.com|media\.net|smartadserver\.com|yieldmo\.com|33across\.com|gumgum\.com|teads\.tv|sovrn\.com|lijit\.com|indexww\.com|bidswitch\.net|adform\.net|quantserve\.com|scorecardresearch\.com)$/i;
+wisp.options.hostname_blacklist = [{ test: (host) => net.isIP(host) !== 0 && isBlockedAddress(host) }, { test: (host) => AD_HOSTS.test(host) }];
 wisp.options.dns_method = async (host) => {
   const r = await resolveAndCheck(host);
   if (!r.ok) throw new Error(`blocked or unresolvable host: ${host}`);

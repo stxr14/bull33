@@ -187,3 +187,9 @@ test("client gate caps open sockets and new connections per minute", () => {
   expect(g.take("a")).toBe(false); // 3 per minute used
   t = 61_000; expect(g.take("a")).toBe(true);
 });
+
+import { AD_HOSTS } from "./server.js";
+test("the ad blocklist matches ad networks and their subdomains, not ordinary sites", () => {
+  for (const h of ["doubleclick.net", "securepubads.g.doubleclick.net", "pagead2.googlesyndication.com", "6.stg.html-load.cc", "s.amazon-adsystem.com"]) expect(AD_HOSTS.test(h), h).toBe(true);
+  for (const h of ["www.voicy.network", "www.youtube.com", "google.com", "notdoubleclick.net.example.com", "media.netflix.com"]) expect(AD_HOSTS.test(h), h).toBe(false);
+});

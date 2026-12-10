@@ -73,3 +73,14 @@ test("Ctrl+T and Ctrl+W on the stxry page open and close stxry tabs", async ({ p
   await page.keyboard.press("Control+w");
   await expect(page.locator(".tab")).toHaveCount(1);
 });
+
+test("Back on Effects (a wrapped tab) also goes home", async ({ page }) => {
+  await fakeProxy(page);
+  await page.goto("/index.svg");
+  await expect(page.locator(".shell")).toBeVisible({ timeout: 15000 });
+  await page.locator('.dock-btn[data-open="stxry://effects"]').click();
+  await expect(page.locator(".web-frame")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".tab.active .tab-title")).toHaveText("Effects");
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator(".tab.active .tab-title")).toHaveText("New Tab");
+});

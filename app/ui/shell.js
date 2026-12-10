@@ -217,7 +217,11 @@ export async function mountShell(root, ctx) {
 
   const cleanups = [() => document.removeEventListener("fullscreenchange", onFs)];
   // Home: the tab goes back to the New Tab page (Back on a page with no history lands here).
-  shell.home = (tab = active) => { if (tab && tabs.includes(tab) && !locked) navigate(tab, NEW_TAB); };
+  // Pages may hold a wrapper of their tab (Effects does), so match the tab itself or a tab it inherits from.
+  shell.home = (tab = active) => {
+    const t = tab && tabs.find((x) => x === tab || Object.prototype.isPrototypeOf.call(x, tab));
+    if (t && !locked) navigate(t, NEW_TAB);
+  };
   // Shortcuts act on stxry, never on the real browser; proxied pages forward theirs here (see pages/web.js).
   shell.shortcut = (cmd, { repeat = false } = {}) => {
     if (locked || !cmd) return;
