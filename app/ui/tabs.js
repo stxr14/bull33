@@ -1,5 +1,5 @@
 // Pure helpers for the shell (no DOM), unit tested in tests/unit/shell-model.test.js.
-export const PAGE_TITLES = { newtab: "New Tab", effects: "Effects", ai: "AI", games: "Games", movies: "Movies" };
+export const PAGE_TITLES = { newtab: "New Tab", effects: "Effects", ai: "AI", games: "Games", movies: "Movies", history: "History", bookmarks: "Bookmarks" };
 
 export function internalKey(url) {
   const m = /^stxry:\/\/([a-z]+)$/.exec(String(url));

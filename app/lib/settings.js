@@ -1,7 +1,7 @@
 const KEY = "stxry.settings";
 export const MAX_SERVERS = 30;
 export const MAX_SAVED_TABS = 20;
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 export const THEMES = Object.freeze(["christmas", "night", "orbs", "aurora", "ocean", "galaxy", "snowfall", "minimal"]);
 export const ACCENTS = Object.freeze(["sky", "ice", "cobalt", "teal", "violet"]);
@@ -29,7 +29,7 @@ export const DEFAULTS = Object.freeze({
     sc("YouTube Music", "https://music.youtube.com/"),
   ],
   shortcutTarget: "current",
-  restoreTabs: false, savedTabs: [],
+  restoreTabs: true, savedTabs: [], savedActive: 0,
   volume: 0.8,
 });
 
@@ -75,6 +75,7 @@ const RULES = {
   shortcutTarget: oneOf("current", "new"),
   restoreTabs: isBool,
   savedTabs: (v) => Array.isArray(v) && v.length <= MAX_SAVED_TABS && v.every(isRestorableUrl),
+  savedActive: (v) => Number.isInteger(v) && v >= 0 && v < MAX_SAVED_TABS,
   volume: (v) => typeof v === "number" && v >= 0 && v <= 1,
 };
 
@@ -89,6 +90,11 @@ export function migrate(stored) {
   if (!(out.version >= 2)) {
     if (OLD_DEFAULT_SHORTCUTS.some((old) => same(out.shortcuts, old))) delete out.shortcuts;
     out.version = 2;
+  }
+  // v3 turns tab restore on by default. Before it, every save wrote the old default (off) into storage, so drop it.
+  if (out.version < 3) {
+    delete out.restoreTabs;
+    out.version = 3;
   }
   // Before themeAuto existed, only an untouched default theme should keep following the season.
   if (!Object.hasOwn(out, "themeAuto")) out.themeAuto = out.theme === undefined || out.theme === "christmas";

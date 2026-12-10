@@ -64,7 +64,7 @@ test.describe("security prompts", () => {
     await expect(page.locator(".tab.active .tab-title")).toHaveText("loaded");
     await expect.poll(() => page.locator(".urlbar").evaluate((e) => e.value)).toBe("https://popup.example/");
 
-    await save(page, { askPrompts: false });
+    await save(page, { askPrompts: false, restoreTabs: false });
     await page.reload();
     await expect(page.locator(".shell")).toBeVisible({ timeout: 15000 });
     await page.locator(".urlbar").fill("https://site.example/ask");
@@ -153,7 +153,7 @@ test.describe("appearance settings", () => {
     await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem("stxry.settings")).savedTabs))).toEqual(["stxry://effects", "stxry://newtab", "https://www.youtube.com/"]);
     await page.reload();
     await expect(page.locator(".tab")).toHaveCount(3, { timeout: 15000 });
-    await expect(page.locator(".tab").first()).toHaveClass(/active/);
+    await expect(page.locator(".tab").last()).toHaveClass(/active/); // the tab that was in front
   });
 });
 

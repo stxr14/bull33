@@ -7,6 +7,18 @@ import { onSettings } from "../lib/settings.js";
 const VOLUME_KEY = "stxry.fxVolume";
 const DEBOUNCE_MS = 280;
 const UNLOCK_MS = 2000;
+const FAV_KEY = "stxry.fxFavs";
+export const MAX_FAVS = 200;
+
+const goodSound = (s) => s && typeof s.name === "string" && typeof s.sound === "string" && s.sound.startsWith("/sound?") && s.name.length <= 200 && s.sound.length <= 600;
+// Favorite sounds, newest first: [{ name, sound }].
+export function readFavs() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter(goodSound).map(({ name, sound }) => ({ name, sound })).slice(0, MAX_FAVS) : [];
+  } catch { return []; }
+}
+function writeFavs(list) { try { localStorage.setItem(FAV_KEY, JSON.stringify(list.slice(0, MAX_FAVS))); } catch { /* not fatal */ } }
 
 export function readVolume() {
   try { const v = Number(localStorage.getItem(VOLUME_KEY)); return Number.isFinite(v) && v >= 0 && v <= 1 && localStorage.getItem(VOLUME_KEY) !== null ? v : 0.7; } catch { return 0.7; }
@@ -23,10 +35,15 @@ export function mount(container, ctx) {
   head.append(brand, searchWrap);
 
   const scroll = el("div", "fx-scroll");
+  // Favorites sit above the trending list (hidden while searching or when there are none).
+  const favSection = el("div", "fx-section fx-favs", { hidden: "" });
+  const favGrid = el("div", "fx-grid", { role: "list", "aria-label": "Favorites" });
+  favSection.append(el("div", "fx-label", { text: "Favorites" }), favGrid);
+  const mainLabel = el("div", "fx-label fx-main-label", { text: "Trending", hidden: "" });
   const grid = el("div", "fx-grid", { role: "list" });
   const status = el("div", "fx-status", { role: "status" });
   const sentinel = el("div", "fx-sentinel");
-  scroll.append(grid, status, sentinel);
+  scroll.append(favSection, mainLabel, grid, status, sentinel);
 
   const foot = el("div", "fx-foot");
   const stop = el("button", "fx-stop", { type: "button", title: "Stop all sounds", "aria-label": "Stop all sounds" });
@@ -74,28 +91,83 @@ export function mount(container, ctx) {
   const base = () => ctx.servers?.current?.base?.replace(/\/$/, "") ?? null;
   const say = (text, kind = "") => { status.textContent = text; status.setAttribute("data-kind", kind); };
 
+  // Favorites: sound path -> { name, sound }, newest first.
+  let favs = new Map(readFavs().map((s) => [s.sound, s]));
+  const favLabel = (on) => (on ? "Remove from favorites" : "Add to favorites");
+  function paintStars(sound) {
+    for (const cell of scroll.querySelectorAll(".fx-cell")) {
+      if (cell.dataset.sound !== sound) continue;
+      const on = favs.has(sound), star = cell.querySelector(".fx-star");
+      cell.classList.toggle("fav", on);
+      star.setAttribute("aria-pressed", String(on)); star.setAttribute("aria-label", favLabel(on)); star.setAttribute("title", favLabel(on));
+    }
+  }
+  function toggleFav(s) {
+    if (favs.has(s.sound)) favs.delete(s.sound);
+    else favs = new Map([[s.sound, { name: s.name, sound: s.sound }], ...favs]);
+    writeFavs([...favs.values()]);
+    paintStars(s.sound);
+    renderFavs();
+  }
+  function renderFavs() {
+    const b = base();
+    const show = !query && favs.size > 0 && !!b;
+    favSection.hidden = !show; mainLabel.hidden = !show;
+    if (!show) { favGrid.replaceChildren(); return; }
+    // Keep cells that are already there (a playing tile keeps playing); add new ones in order, drop removed ones.
+    const have = new Map([...favGrid.children].map((c) => [c.dataset.sound, c]));
+    const next = [...favs.values()].map((s, i) => have.get(s.sound) ?? cellFor(s, b, i));
+    favGrid.replaceChildren(...next);
+  }
+
+  function cellFor(s, b, i) {
+    const cell = el("div", "fx-cell", { role: "listitem" });
+    cell.dataset.sound = s.sound;
+    const t = tileFor(s, b, i);
+    const on = favs.has(s.sound);
+    const star = el("button", "fx-star", { type: "button", "aria-pressed": String(on), "aria-label": favLabel(on), title: favLabel(on) });
+    star.append(icon("star", 14));
+    star.addEventListener("click", (e) => { e.stopPropagation(); toggleFav(s); });
+    cell.classList.toggle("fav", on);
+    cell.append(t, star);
+    return cell;
+  }
+
   function tileFor(s, b, i) {
     const nsfw = isNsfw(s.name);
-    const t = el("button", nsfw ? "fx-tile fx-nsfw" : "fx-tile", { type: "button", role: "listitem", title: nsfw && !page.classList.contains("fx-allow") ? "NSFW sound" : s.name });
+    const t = el("button", nsfw ? "fx-tile fx-nsfw" : "fx-tile", { type: "button", title: nsfw && !page.classList.contains("fx-allow") ? "NSFW sound" : s.name });
     t.style.setProperty("--i", String(i % 36));
+    let swallowUntil = 0;
     if (nsfw) {
       // Inappropriate names: solid red, contents blurred, an NSFW tag on top. Still playable.
       const blur = el("span", "fx-blur", { "aria-hidden": "true" });
       blur.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
       t.setAttribute("aria-label", t.getAttribute("title"));
       t.append(blur, el("span", "fx-tag", { text: "NSFW" }));
-      // Hovering for 2 s unlocks just this tile (it stays unlocked); the tag fills up while you hold.
-      let hold = 0;
+      // Hovering for 2 s (mouse) or pressing and holding for 2 s (touch, pen) unlocks just this tile, and it stays unlocked.
+      // The tag fills up while you hold. The tap that finishes a touch unlock doesn't play the sound.
+      let hold = 0, byTouch = false;
       const unlock = () => { t.classList.remove("holding"); t.classList.add("fx-open"); t.setAttribute("title", s.name); t.setAttribute("aria-label", s.name); };
-      t.addEventListener("pointerenter", () => {
+      const begin = (e) => {
         if (t.classList.contains("fx-open")) return;
         clearTimeout(hold); t.classList.add("holding");
-        hold = setTimeout(unlock, UNLOCK_MS);
+        hold = setTimeout(() => { byTouch = e.pointerType !== "mouse"; unlock(); }, UNLOCK_MS);
+      };
+      const end = () => { clearTimeout(hold); t.classList.remove("holding"); };
+      t.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") begin(e); });
+      t.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") begin(e); });
+      t.addEventListener("pointerleave", end);
+      t.addEventListener("pointercancel", end);
+      t.addEventListener("pointerup", (e) => {
+        if (e.pointerType === "mouse") return;
+        end();
+        if (byTouch) { byTouch = false; swallowUntil = Date.now() + 600; }
       });
-      t.addEventListener("pointerleave", () => { clearTimeout(hold); t.classList.remove("holding"); });
+      // A long press would otherwise open the phone's context menu / text callout.
+      t.addEventListener("contextmenu", (e) => { if (e.pointerType !== "mouse" || !t.classList.contains("fx-open")) e.preventDefault(); });
       t.dataset.name = s.name;
     } else t.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
-    t.addEventListener("click", () => play(t, b + s.sound));
+    t.addEventListener("click", () => { if (Date.now() < swallowUntil) { swallowUntil = 0; return; } play(t, b + s.sound); });
     return t;
   }
 
@@ -113,7 +185,8 @@ export function mount(container, ctx) {
       if (!data || !Array.isArray(data.sounds)) throw new Error("bad response");
       pageNo = next; more = data.more === true;
       const start = grid.childElementCount;
-      grid.append(...data.sounds.filter((s) => s && typeof s.name === "string" && typeof s.sound === "string" && s.sound.startsWith("/sound?")).map((s, i) => tileFor(s, b, start + i)));
+      grid.append(...data.sounds.filter((s) => s && typeof s.name === "string" && typeof s.sound === "string" && s.sound.startsWith("/sound?")).map((s, i) => cellFor(s, b, start + i)));
+      if (!query && pageNo === 1) renderFavs();
       say(grid.childElementCount ? "" : query ? `No sounds found for "${query}"` : "No sounds right now");
     } catch {
       // Stop here (no automatic retry loop) and offer a Retry button.
@@ -135,6 +208,7 @@ export function mount(container, ctx) {
   function restart() {
     seq++; loading = false; pageNo = 0; more = true;
     grid.replaceChildren(); say("");
+    renderFavs();
     loadMore();
   }
   search.addEventListener("input", () => {
@@ -157,7 +231,7 @@ export function mount(container, ctx) {
   const applyNsfw = (s) => {
     const allow = s?.allowNsfw === true;
     page.classList.toggle("fx-allow", allow);
-    for (const t of grid.querySelectorAll(".fx-nsfw:not(.fx-open)")) {
+    for (const t of scroll.querySelectorAll(".fx-nsfw:not(.fx-open)")) {
       const label = allow ? t.dataset.name : "NSFW sound";
       t.setAttribute("title", label); t.setAttribute("aria-label", label);
     }
@@ -165,6 +239,7 @@ export function mount(container, ctx) {
   applyNsfw(ctx.settings);
   const offSettings = onSettings(applyNsfw);
 
+  renderFavs();
   loadMore();
 
   return {

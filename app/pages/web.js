@@ -4,7 +4,7 @@ import { parseConfirm } from "../lib/security.js";
 
 const READY_TIMEOUT_MS = 10_000;
 // Bump when proxy/public/index.html changes, so browsers don't keep a day-old copy of the proxy page.
-const HOST_REV = 2;
+const HOST_REV = 3;
 const originOf = (base) => { try { return new URL(base).origin; } catch { return null; } };
 
 // Button with a leading Lucide icon; the accessible name stays the label text.

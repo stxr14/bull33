@@ -7,6 +7,8 @@ const LOADERS = {
   games: () => import("../pages/soon.js").then((m) => m.soonPage("Games", "gamepad-2")),
   movies: () => import("../pages/soon.js").then((m) => m.soonPage("Movies", "clapperboard")),
   ai: () => import("../pages/ai.js"),
+  history: () => import("../pages/places.js").then((m) => m.placesPage("history")),
+  bookmarks: () => import("../pages/places.js").then((m) => m.placesPage("bookmarks")),
 };
 
 function placeholder(url) {

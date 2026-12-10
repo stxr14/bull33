@@ -74,11 +74,13 @@ function shortcutFor(e) {
   if (e.altKey && !mod) return k === "arrowleft" ? "back" : k === "arrowright" ? "forward" : k === "home" ? "home" : null;
   if (!mod || e.altKey) return null;
   if (k === "tab") return e.shiftKey ? "prev" : "next";
-  if (e.shiftKey) return (k === "i" || k === "j" || k === "c") ? "block" : k === "t" ? "newtab" : k === "r" ? "reload" : null;
+  if (e.shiftKey) return (k === "i" || k === "j" || k === "c") ? "block" : k === "t" ? "newtab" : k === "r" ? "reload" : k === "o" ? "bookmarks" : null;
   if (k === "t" || k === "n") return "newtab";
   if (k === "w") return "close";
   if (k === "l" || k === "e" || k === "k") return "address";
   if (k === "r") return "reload";
+  if (k === "h") return "history";
+  if (k === "d") return "bookmark";
   if (k === "u" || k === "s" || k === "p") return "block";
   if (k === "[") return "back";
   if (k === "]") return "forward";

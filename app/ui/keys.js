@@ -18,12 +18,15 @@ export function shortcutFor({ key = "", code = "", ctrlKey = false, metaKey = fa
     if (k === "i" || k === "j" || k === "c") return "block";
     if (k === "t") return "newtab";
     if (k === "r") return "reload";
+    if (k === "o") return "bookmarks";
     return null;
   }
   if (k === "t" || k === "n") return "newtab";
   if (k === "w") return "close";
   if (k === "l" || k === "e" || k === "k") return "address";
   if (k === "r") return "reload";
+  if (k === "h") return "history";
+  if (k === "d") return "bookmark";
   if (k === "u" || k === "s" || k === "p") return "block";
   if (k === "[") return "back";
   if (k === "]") return "forward";

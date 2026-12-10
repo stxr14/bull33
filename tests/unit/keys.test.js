@@ -23,6 +23,11 @@ describe("shortcutFor", () => {
     expect(k("r", { ctrlKey: true })).toBe("reload");
     expect(k("R", { ctrlKey: true, shiftKey: true })).toBe("reload");
   });
+  test("history and bookmarks", () => {
+    expect(k("h", { ctrlKey: true })).toBe("history");
+    expect(k("d", { ctrlKey: true })).toBe("bookmark");
+    expect(k("O", { ctrlKey: true, shiftKey: true })).toBe("bookmarks");
+  });
   test("DevTools, view-source, save and print are swallowed", () => {
     expect(k("F12")).toBe("block");
     for (const c of ["i", "j", "c"]) expect(k(c, { ctrlKey: true, shiftKey: true })).toBe("block");
@@ -41,7 +46,8 @@ describe("shortcutFor", () => {
     const src = /function shortcutFor\(e\) \{[\s\S]*?\n\}/.exec(html)[0];
     const copy = new Function(`${src}; return shortcutFor;`)();
     const cases = [["t", { ctrlKey: true }], ["w", { ctrlKey: true }], ["Tab", { ctrlKey: true, shiftKey: true }], ["F12", {}], ["i", { ctrlKey: true, shiftKey: true }],
-      ["ArrowLeft", { altKey: true }], ["c", { ctrlKey: true }], ["F5", {}], ["u", { ctrlKey: true }], ["l", { ctrlKey: true }], ["x", {}], ["]", { ctrlKey: true }]];
+      ["ArrowLeft", { altKey: true }], ["c", { ctrlKey: true }], ["F5", {}], ["u", { ctrlKey: true }], ["l", { ctrlKey: true }], ["x", {}], ["]", { ctrlKey: true }],
+      ["h", { ctrlKey: true }], ["d", { ctrlKey: true }], ["O", { ctrlKey: true, shiftKey: true }]];
     for (const [key, mods] of cases) expect(copy({ key, ...mods }), key).toBe(shortcutFor({ key, ...mods }));
     expect(copy({ key: "5", code: "Digit5", ctrlKey: true })).toBe("tab5");
   });

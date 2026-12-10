@@ -10,7 +10,7 @@ describe("R2 defaults", () => {
     expect(DEFAULTS.shortcuts.map((s) => s.url)).toEqual(["https://www.youtube.com/", "https://www.tiktok.com/", "https://www.twitch.tv/", "https://www.snapchat.com/", "https://www.instagram.com/", "https://discord.com/", "https://open.spotify.com/", "https://music.youtube.com/"]);
   });
   test("new keys have the asked-for defaults", () => {
-    expect(DEFAULTS).toMatchObject({ version: 2, accent: "sky", tileSize: "medium", tileLabels: true, showClock: false, clock24: false, animations: "full", uiScale: 100, devtoolsLock: true, clearHistoryOnClose: false, askPrompts: true, shortcutTarget: "current", restoreTabs: false, savedTabs: [] });
+    expect(DEFAULTS).toMatchObject({ version: 3, accent: "sky", tileSize: "medium", tileLabels: true, showClock: false, clock24: false, animations: "full", uiScale: 100, devtoolsLock: true, clearHistoryOnClose: false, askPrompts: true, shortcutTarget: "current", restoreTabs: true, savedTabs: [], savedActive: 0 });
     expect(THEMES).toHaveLength(8);
   });
 });
@@ -30,22 +30,29 @@ describe("migration", () => {
   });
   test("migrate is pure and sets version", () => {
     const input = { shortcuts: OLD_DEFAULT_SHORTCUTS[1] };
-    expect(migrate(input)).toEqual({ version: 2, themeAuto: true });
+    expect(migrate(input)).toEqual({ version: 3, themeAuto: true });
     expect(input.shortcuts).toBeDefined();
   });
-  test("saving writes version 2", () => {
+  test("saving writes version 3", () => {
     saveSettings({ theme: "galaxy" });
-    expect(JSON.parse(localStorage.getItem("stxry.settings")).version).toBe(2);
+    expect(JSON.parse(localStorage.getItem("stxry.settings")).version).toBe(3);
+  });
+  test("v3 turns tab restore on for v2 settings (they always stored the old default), then respects the choice", () => {
+    put({ version: 2, restoreTabs: false, theme: "night" });
+    expect(loadSettings().restoreTabs).toBe(true);
+    expect(loadSettings().theme).toBe("night");
+    saveSettings({ restoreTabs: false });
+    expect(loadSettings().restoreTabs).toBe(false);
   });
 });
 
 describe("validation of new keys", () => {
-  const good = { theme: "aurora", accent: "violet", tileSize: "large", tileLabels: false, showClock: true, clock24: true, animations: "off", uiScale: 110, devtoolsLock: false, clearHistoryOnClose: true, askPrompts: false, shortcutTarget: "new", restoreTabs: true, savedTabs: ["https://a.example/", "http://b.example/x", "stxry://newtab"] };
+  const good = { theme: "aurora", accent: "violet", tileSize: "large", tileLabels: false, showClock: true, clock24: true, animations: "off", uiScale: 110, devtoolsLock: false, clearHistoryOnClose: true, askPrompts: false, shortcutTarget: "new", restoreTabs: true, savedTabs: ["https://a.example/", "http://b.example/x", "stxry://newtab"], savedActive: 2 };
   test("accepts valid values", () => { expect(saveSettings(good)).toMatchObject(good); });
   test.each([
     ["theme", "pink"], ["accent", "red"], ["tileSize", "huge"], ["tileLabels", "yes"], ["showClock", 1], ["clock24", null],
     ["animations", "some"], ["uiScale", 120], ["uiScale", "100"], ["devtoolsLock", "on"], ["clearHistoryOnClose", 0], ["askPrompts", "no"],
-    ["shortcutTarget", "popup"], ["restoreTabs", 1], ["savedTabs", ["javascript:alert(1)"]], ["savedTabs", "https://a"], ["savedTabs", Array(21).fill("https://a.example/")], ["version", 3],
+    ["shortcutTarget", "popup"], ["restoreTabs", 1], ["savedTabs", ["javascript:alert(1)"]], ["savedTabs", "https://a"], ["savedTabs", Array(21).fill("https://a.example/")], ["version", 4], ["savedActive", -1], ["savedActive", 20], ["savedActive", 1.5],
   ])("rejects %s = %j", (k, v) => { expect(() => saveSettings({ [k]: v })).toThrow("Invalid settings"); });
   test("export/import round-trips the new keys", () => {
     saveSettings(good);

@@ -8,7 +8,8 @@ import { effectiveTheme, msToNextMidnight } from "../lib/seasonal.js";
 import { mountScene, applyTheme } from "./scene.js";
 import { loadPage } from "./router.js";
 import { createDock } from "./dock.js";
-import { titleFor, nextActiveAfterClose, cycle } from "./tabs.js";
+import { titleFor, nextActiveAfterClose, cycle, isHttpUrl } from "./tabs.js";
+import { addVisit, isBookmarked, toggleBookmark, onPlaces, clearHistory } from "../lib/places.js";
 import { shortcutFor } from "./keys.js";
 
 const NEW_TAB = "stxry://newtab";
@@ -32,8 +33,14 @@ export async function mountShell(root, ctx) {
   const backBtn = mk("arrow-left", "Back"), fwdBtn = mk("arrow-right", "Forward"), reloadBtn = mk("rotate-cw", "Reload");
   const pill = el("div", "urlbar-wrap");
   const urlbar = el("input", "urlbar", { type: "text", placeholder: "Search or enter URL", spellcheck: "false", autocomplete: "off", autocapitalize: "off", "aria-label": "Address" });
-  pill.append(icon("lock", 14), urlbar, el("i", "urlbar-load"));
-  bar.append(backBtn, fwdBtn, reloadBtn, pill);
+  // Bookmark star: only on web pages; filled when the page is bookmarked.
+  const starBtn = el("button", "url-star", { type: "button", "aria-label": "Bookmark this page", title: "Bookmark this page (Ctrl+D)", "aria-pressed": "false" });
+  starBtn.append(icon("star", 15));
+  pill.append(icon("lock", 14), urlbar, starBtn, el("i", "urlbar-load"));
+  const histBtn = mk("history", "History"), marksBtn = mk("bookmark", "Bookmarks");
+  histBtn.title = "History (Ctrl+H)"; marksBtn.title = "Bookmarks (Ctrl+Shift+O)";
+  histBtn.classList.add("tool-side"); marksBtn.classList.add("tool-side");
+  bar.append(backBtn, fwdBtn, reloadBtn, pill, marksBtn, histBtn);
 
   const views = el("div", "views");
   let dock = null; // created once the shell object exists
@@ -88,18 +95,33 @@ export async function mountShell(root, ctx) {
       node.querySelector(".tab-close").setAttribute("aria-label", `Close ${t.title}`);
     }
     syncLoading();
+    syncStar();
     saveTabs();
     dock?.setActive(active?.url);
   }
   // Restore tabs on start: keep the open tab URLs in settings (web pages and stxry:// pages only).
-  let savedSig = JSON.stringify(ctx.settings.savedTabs ?? []);
+  // The exact page each tab is on (proxied pages report their navigations) and which tab was in front, so a reload or crash
+  // comes back to the same place.
+  const sigOf = (urls, at) => JSON.stringify([urls, at]);
+  let savedSig = sigOf(ctx.settings.savedTabs ?? [], ctx.settings.savedActive ?? 0);
   function saveTabs() {
     if (!ctx.settings.restoreTabs || locked || booting) return;
-    const urls = tabs.map((t) => t.url).filter(isRestorableUrl).slice(0, MAX_SAVED_TABS);
-    const sig = JSON.stringify(urls);
+    const keep = tabs.filter((t) => isRestorableUrl(t.url)).slice(0, MAX_SAVED_TABS);
+    const urls = keep.map((t) => t.url);
+    const at = Math.max(0, keep.indexOf(active));
+    const sig = sigOf(urls, at);
     if (sig === savedSig) return;
     savedSig = sig;
-    try { saveSettings({ savedTabs: urls }); } catch { /* not fatal */ }
+    try { saveSettings({ savedTabs: urls, savedActive: at }); } catch { /* not fatal */ }
+  }
+  function syncStar() {
+    const web = !!active && isHttpUrl(active.url);
+    starBtn.hidden = !web;
+    const on = web && isBookmarked(active.url);
+    starBtn.classList.toggle("on", on);
+    starBtn.setAttribute("aria-pressed", String(on));
+    starBtn.setAttribute("aria-label", on ? "Remove bookmark" : "Bookmark this page");
+    starBtn.setAttribute("title", on ? "Remove bookmark (Ctrl+D)" : "Bookmark this page (Ctrl+D)");
   }
   function syncLoading() { pill.classList.toggle("loading", !!active?.loading); }
   function syncUrlbar() {
@@ -110,9 +132,16 @@ export async function mountShell(root, ctx) {
       id: nextId++, title: titleFor(url), url, page: null, nav: 0,
       view: el("div", "view hidden"),
       // Pages call these to report their own title/URL (e.g. the proxy frame navigating).
-      setTitle(t) { tab.title = String(t ?? "").slice(0, 200) || titleFor(tab.url); renderTabs(); },
+      setTitle(t) {
+        tab.title = String(t ?? "").slice(0, 200) || titleFor(tab.url); renderTabs();
+        if (!locked && isHttpUrl(tab.url)) addVisit(tab.url, tab.title);
+      },
       setLoading(v) { tab.loading = !!v; if (tab === active) syncLoading(); },
-      setUrl(u) { tab.url = String(u ?? "").slice(0, 4000); if (tab === active && document.activeElement !== urlbar) urlbar.value = tab.url; },
+      setUrl(u) {
+        tab.url = String(u ?? "").slice(0, 4000);
+        if (tab === active) { if (document.activeElement !== urlbar) urlbar.value = tab.url; syncStar(); }
+        saveTabs();
+      },
     };
     views.append(tab.view);
     return tab;
@@ -150,6 +179,7 @@ export async function mountShell(root, ctx) {
       const tab = tabs.find((t) => t.id === id);
       if (!tab) return;
       active = tab;
+      if (tab.pending) { tab.pending = false; navigate(tab, tab.url); }
       for (const t of tabs) {
         const show = t === tab, was = !t.view.classList.contains("hidden");
         t.view.classList.toggle("hidden", !show);
@@ -196,6 +226,15 @@ export async function mountShell(root, ctx) {
   fwdBtn.addEventListener("click", () => nav("forward"));
   reloadBtn.addEventListener("click", () => nav("reload"));
   newBtn.addEventListener("click", () => shell.open(NEW_TAB, { newTab: true }));
+  histBtn.addEventListener("click", () => shell.openOrFocus("stxry://history"));
+  marksBtn.addEventListener("click", () => shell.openOrFocus("stxry://bookmarks"));
+  const bookmarkActive = () => {
+    if (!active || locked || !isHttpUrl(active.url)) return;
+    const on = toggleBookmark(active.url, active.title);
+    syncStar();
+    starBtn.classList.remove("pop"); void starBtn.getBoundingClientRect(); if (on) starBtn.classList.add("pop");
+  };
+  starBtn.addEventListener("click", bookmarkActive);
   const onFs = () => {
     const on = !!document.fullscreenElement;
     fsBtn.replaceChildren(icon(on ? "minimize-2" : "maximize-2", 15));
@@ -215,7 +254,7 @@ export async function mountShell(root, ctx) {
   });
   urlbar.addEventListener("focus", () => urlbar.select());
 
-  const cleanups = [() => document.removeEventListener("fullscreenchange", onFs)];
+  const cleanups = [() => document.removeEventListener("fullscreenchange", onFs), onPlaces(() => syncStar())];
   // Home: the tab goes back to the New Tab page (Back on a page with no history lands here).
   // Pages may hold a wrapper of their tab (Effects does), so match the tab itself or a tab it inherits from.
   shell.home = (tab = active) => {
@@ -230,6 +269,9 @@ export async function mountShell(root, ctx) {
     else if (cmd === "close") { if (active) shell.closeTab(active.id); }
     else if (cmd === "address") { urlbar.focus(); urlbar.select(); }
     else if (cmd === "home") shell.home();
+    else if (cmd === "history") shell.openOrFocus("stxry://history");
+    else if (cmd === "bookmarks") shell.openOrFocus("stxry://bookmarks");
+    else if (cmd === "bookmark") bookmarkActive();
     else if (cmd === "back" || cmd === "forward" || cmd === "reload") nav(cmd);
     else if (cmd === "next" || cmd === "prev") { const id = cycle(tabs.map((t) => t.id), active?.id, cmd === "prev" ? -1 : 1); if (id != null) shell.activate(id); }
     else if (/^tab[1-9]$/.test(cmd)) { const n = Number(cmd.slice(3)); const t = n === 9 ? tabs[tabs.length - 1] : tabs[n - 1]; if (t) shell.activate(t.id); }
@@ -321,7 +363,7 @@ export async function mountShell(root, ctx) {
     lockEl.append(badge, el("strong", "", { text: "Developer tools are restricted" }), el("span", "", { text: "Close developer tools and reload to continue" }));
     root.append(lockEl);
   }
-  cleanups.push(onSettings((s) => { savedSig = JSON.stringify(s.savedTabs ?? []); saveTabs(); }));
+  cleanups.push(onSettings((s) => { savedSig = sigOf(s.savedTabs ?? [], s.savedActive ?? 0); saveTabs(); }));
   const devtools = createDevtoolsLock({ onDetect: lockdown });
   devtools.setEnabled(lockForced(location.hostname, ctx.settings.devtoolsLock));
   cleanups.push(onSettings((s) => devtools.setEnabled(lockForced(location.hostname, s.devtoolsLock))));
@@ -332,15 +374,20 @@ export async function mountShell(root, ctx) {
   const onHide = () => {
     if (!ctx.settings.clearHistoryOnClose) return;
     try { sessionStorage.clear(); } catch { /* ignore */ }
-    try { saveSettings({ savedTabs: [] }); } catch { /* ignore */ }
+    try { saveSettings({ savedTabs: [], savedActive: 0 }); } catch { /* ignore */ }
+    clearHistory();
   };
   addEventListener("pagehide", onHide);
   cleanups.push(() => removeEventListener("pagehide", onHide));
 
+  // Restore: every tab comes back with its title strip, but only the front tab loads now; the rest load when first opened.
   const restore = ctx.settings.restoreTabs ? (ctx.settings.savedTabs ?? []).filter(isRestorableUrl) : [];
   if (restore.length) {
-    for (const url of restore) await shell.open(url, { newTab: true });
-    shell.activate(tabs[0].id);
+    for (const url of restore) { const t = makeTab(url); t.pending = true; tabs.push(t); }
+    const front = tabs[Math.min(Math.max(0, ctx.settings.savedActive ?? 0), tabs.length - 1)];
+    front.pending = false;
+    shell.activate(front.id);
+    await navigate(front, front.url);
   } else await shell.open(NEW_TAB, { newTab: true });
   booting = false;
   saveTabs();
