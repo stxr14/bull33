@@ -44,7 +44,7 @@ export function mount(container, ctx) {
     try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch { /* not fatal */ }
   });
 
-  // Playback: every click starts its own audio so sounds can overlap, like a real soundboard.
+  // Playback: one sound at a time. Clicking the playing tile stops it; clicking another stops it and starts the new one.
   const playing = new Map(); // Audio -> tile
   function settle(audio) {
     const tile = playing.get(audio);
@@ -52,6 +52,9 @@ export function mount(container, ctx) {
     if (tile && ![...playing.values()].includes(tile)) tile.classList.remove("on");
   }
   function play(tile, url) {
+    const wasOn = [...playing.values()].includes(tile);
+    stopAll();
+    if (wasOn) return;
     const audio = new Audio(url);
     audio.volume = volume;
     playing.set(audio, tile);
@@ -61,7 +64,7 @@ export function mount(container, ctx) {
     audio.play().catch(() => settle(audio));
   }
   function stopAll() { for (const a of [...playing.keys()]) { a.pause(); settle(a); } }
-  stop.addEventListener("click", stopAll);
+  stop.addEventListener("click", () => stopAll());
 
   // Loading: page by page, the next page when the bottom comes into view.
   let query = "", pageNo = 0, more = true, loading = false, seq = 0, destroyed = false, debounce = 0, offChange = null, wait = 0;
@@ -71,7 +74,7 @@ export function mount(container, ctx) {
   function tileFor(s, b, i) {
     const t = el("button", "fx-tile", { type: "button", role: "listitem", title: s.name });
     t.style.setProperty("--i", String(i % 36));
-    t.append(icon("volume-2", 15), el("span", "fx-name", { text: s.name }));
+    t.append(icon("volume-2", 20), el("span", "fx-name", { text: s.name }));
     t.addEventListener("click", () => play(t, b + s.sound));
     return t;
   }

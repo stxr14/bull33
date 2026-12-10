@@ -72,3 +72,31 @@ test("effects says so when no proxy is usable", async ({ page }) => {
   await openEffects(page);
   await expect(page.locator(".fx-status")).toContainText(/Proxy offline|Connecting/, { timeout: 15000 });
 });
+
+test("one sound at a time: clicking the playing tile stops it, clicking another switches", async ({ page }) => {
+  // A fake Audio that "plays" until paused, so playback state is observable without real media.
+  await page.addInitScript(() => {
+    window.__audios = [];
+    window.Audio = class extends EventTarget {
+      constructor(src) { super(); this.src = src; this.paused = true; this.volume = 1; window.__audios.push(this); }
+      play() { this.paused = false; return Promise.resolve(); }
+      pause() { this.paused = true; }
+    };
+  });
+  await fakeProxy(page);
+  await openEffects(page);
+  const tiles = page.locator(".fx-tile");
+  await expect(tiles.first()).toHaveText("trend 1", { timeout: 15000 });
+  const playingCount = () => page.evaluate(() => window.__audios.filter((a) => !a.paused).length);
+  await tiles.nth(0).click();
+  await expect(tiles.nth(0)).toHaveClass(/\bon\b/);
+  expect(await playingCount()).toBe(1);
+  await tiles.nth(1).click();
+  await expect(tiles.nth(0)).not.toHaveClass(/\bon\b/);
+  await expect(tiles.nth(1)).toHaveClass(/\bon\b/);
+  expect(await playingCount()).toBe(1);
+  await tiles.nth(1).click();
+  await expect(tiles.nth(1)).not.toHaveClass(/\bon\b/);
+  expect(await playingCount()).toBe(0);
+  expect(await page.evaluate(() => window.__audios.length)).toBe(2); // the stop click started nothing new
+});
