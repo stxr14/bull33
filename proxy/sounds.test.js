@@ -33,3 +33,16 @@ test("list URLs: trending by default, search when a query is given", () => {
   expect(listUrl("bruh moment", 1)).toBe("https://www.myinstants.com/en/search/?name=bruh%20moment");
   expect(listUrl("a&b", 2)).toBe("https://www.myinstants.com/en/search/?name=a%26b&page=2");
 });
+
+test("a 404 search page (myinstants' no-results answer) is an empty list, not an error", async () => {
+  const { handleSounds } = await import("./sounds.js");
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("<html>No results</html>", { status: 404 });
+  try {
+    let status = 0, body = "";
+    const res = { headersSent: false, writeHead(s) { status = s; return this; }, end(b) { body = String(b ?? ""); } };
+    await handleSounds({ method: "GET", url: "/sounds?q=zzzz-no-such-sound" }, res, { origin: "https://cdn.jsdelivr.net" });
+    expect(status).toBe(200);
+    expect(JSON.parse(body)).toEqual({ sounds: [], more: false });
+  } finally { globalThis.fetch = realFetch; }
+});

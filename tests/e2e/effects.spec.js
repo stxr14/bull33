@@ -169,3 +169,21 @@ test("Allow NSFW (off by default) shows every tile normally, live", async ({ pag
   await expect.poll(() => a.locator(".fx-blur").evaluate((e) => getComputedStyle(e).filter)).toBe("none");
   await expect(a).toHaveAttribute("title", "f*ck one");
 });
+test("a failed load stops (no retry loop) and offers Retry", async ({ page }) => {
+  let calls = 0, fail = true;
+  await page.route(/proxy2\.learnyai\.net/, (r) => r.abort());
+  await page.route(/https:\/\/proxy\.learnyai\.net\/.*/, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/health") return route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ ok: true, version: "1", name: "Test" }) });
+    if (url.pathname === "/sounds") { calls++; return fail ? route.fulfill({ status: 502, headers: CORS, body: "{}" }) : route.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(sounds("ok", 3, false)) }); }
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await page.routeWebSocket(/wisp-ping/, () => {});
+  await openEffects(page);
+  await expect(page.locator(".fx-status")).toContainText("Couldn't load sounds.", { timeout: 15000 });
+  await page.waitForTimeout(1000);
+  expect(calls).toBe(1);
+  fail = false;
+  await page.locator(".fx-retry").click();
+  await expect(page.locator(".fx-tile")).toHaveCount(3);
+});

@@ -116,12 +116,20 @@ export function mount(container, ctx) {
       grid.append(...data.sounds.filter((s) => s && typeof s.name === "string" && typeof s.sound === "string" && s.sound.startsWith("/sound?")).map((s, i) => tileFor(s, b, start + i)));
       say(grid.childElementCount ? "" : query ? `No sounds found for "${query}"` : "No sounds right now");
     } catch {
-      if (mine === seq && !destroyed) { say("Couldn't load sounds.", "warn"); more = true; }
+      // Stop here (no automatic retry loop) and offer a Retry button.
+      if (mine === seq && !destroyed) { failed(); return; }
     } finally {
       if (mine === seq) loading = false;
     }
     // Keep filling until the screen is covered (the observer only fires on changes).
     if (mine === seq && more && !destroyed && sentinel.getBoundingClientRect().top < scroll.getBoundingClientRect().bottom + 400) loadMore();
+  }
+  function failed() {
+    more = false;
+    say("Couldn't load sounds.", "warn");
+    const retry = el("button", "fx-retry", { type: "button", text: "Retry" });
+    retry.addEventListener("click", () => { more = true; say(""); loadMore(); });
+    status.append(" ", retry);
   }
 
   function restart() {

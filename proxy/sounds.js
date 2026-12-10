@@ -48,6 +48,8 @@ async function fetchList(q, page) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.data;
   const up = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": UA, Accept: "text/html" }, credentials: "omit", redirect: "follow" });
+  // myinstants answers a search with no results (it returns none for explicit words) with a 404 page: that's an empty list, not an error.
+  if (up.status === 404) { up.body?.cancel?.().catch(() => {}); const empty = { sounds: [], more: false }; cache.set(url, { at: Date.now(), data: empty }); return empty; }
   if (!up.ok || !up.body) throw new Error(`upstream ${up.status}`);
   const buf = await readCapped(up.body, PAGE_MAX);
   if (!buf) throw new Error("too large");
