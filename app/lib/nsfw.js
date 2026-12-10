@@ -5,15 +5,16 @@ export const rot13 = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode(97 + 
 // Matched anywhere inside a word ("motherfucker", "bullshit").
 const ANYWHERE = rot13("shpx shx spx fuvg ovgpu avttre avttn avoon snttbg sntbg phag ergneq juber cbea chffl cravf intvan qvyqb oybjwbo unaqwbo zbgures wvmm genaal puvax jrgonpx ornare fyhg uragnv ahqr obbo ubeal betnfz nffubyr onfgneq gjng jnax zvys afsj tbbavat").split(" ");
 // Matched only as a whole word, because they hide inside innocent ones ("bass", "grape", "peacock", "document").
-const WHOLE = rot13("nff nffrf qvpx qvpxf pbpx pbpxf encr encrq encvat encrf encvfg encvfgf phz phzzvat frk frkl snt sntf fcvp fcvpf xvxr xvxrf pbba pbbaf tbbx tbbxf qlxr qlxrf arteb artebrf gvg gvgf anmv uvgyre xlf").split(" ");
+const WHOLE = rot13("nff nffrf qvpx qvpxf pbpx pbpxf encr encrq encvat encrf encvfg encvfgf phz phzzvat frk frkl snt sntf fcvp fcvpf xvxr xvxrf pbba pbbaf tbbx tbbxf qlxr qlxrf arteb artebrf gvg gvgf anmv uvgyre xlf ogpu ovpu ovngpu jgs fgsh zs").split(" ");
 
-const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b", "@": "a", $: "s", "!": "i", "|": "i" };
+const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b", "@": "a", $: "s" };
 
 // Lowercase, strip accents, undo leetspeak, squash stretched letters ("fuuuuck" -> "fuck"; doubles stay, so "ass" keeps its s's).
 // "*" survives as a wildcard for censored spellings ("f*ck", "r*pe").
 export function words(name) {
   const s = String(name ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[0134578@$!|]/g, (c) => LEET[c] ?? c)
+    .replace(/[!|](?=[a-z0-9])/g, "i") // "b!tch" -> "bitch", but a trailing "!" stays punctuation
+    .replace(/[0134578@$]/g, (c) => LEET[c] ?? c)
     .replace(/([a-z])\1{2,}/g, "$1");
   return s.split(/[^a-z*]+/).filter(Boolean);
 }
