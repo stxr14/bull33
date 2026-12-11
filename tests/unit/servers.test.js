@@ -92,6 +92,20 @@ describe("ServerMonitor", () => {
     expect(events.at(-1).current.base).toBe("https://b.example");
   });
 
+  test("stays on the current server while it is healthy, even if another is faster", async () => {
+    const fetchImpl = fakeFetch({ "a.example": {}, "b.example": {} });
+    monitor = new ServerMonitor(() => ["https://a.example", "https://b.example"], { fetchImpl, wsImpl: goodWs() });
+    await monitor.check();
+    const first = monitor.current.base;
+    const other = first === "https://a.example" ? "https://b.example" : "https://a.example";
+    const events = [];
+    monitor.onChange((e) => events.push(e));
+    for (let i = 0; i < 5; i++) await monitor.check();
+    expect(monitor.current.base).toBe(first);
+    expect(events.every((e) => e.changed === false)).toBe(true);
+    expect(other).not.toBe(first);
+  });
+
   test("start() schedules a recheck at intervalMs", async () => {
     vi.useFakeTimers();
     const fetchImpl = fakeFetch({ "a.example": {} });

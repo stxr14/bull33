@@ -44,9 +44,15 @@ describe("serverChangeAction", () => {
   it("re-renders a fallback when a different server took over", () => {
     expect(serverChangeAction("fallback", null, { current: { base: "https://b.example" }, changed: true })).toBe("render");
   });
-  it("re-renders a frame only when the base origin differs", () => {
+  it("re-renders a frame only when its own server failed and another took over", () => {
+    const b = { base: "https://b.example" };
     expect(serverChangeAction("frame", "https://a.example", { current: cur, changed: false })).toBe("none");
-    expect(serverChangeAction("frame", "https://a.example", { current: { base: "https://b.example" }, changed: true })).toBe("render");
+    expect(serverChangeAction("frame", "https://a.example", { current: b, changed: true, results: [{ base: "https://a.example", ok: false }, { ...b, ok: true }] })).toBe("render");
+  });
+  it("never reloads a working page just because another server is now preferred", () => {
+    const b = { base: "https://b.example" };
+    expect(serverChangeAction("frame", "https://a.example", { current: b, changed: true, results: [{ base: "https://a.example", ok: true, ms: 40 }, { ...b, ok: true, ms: 30 }] })).toBe("none");
+    expect(serverChangeAction("frame", "https://a.example", { current: b, changed: true })).toBe("none");
   });
 });
 describe("isHttpUrl", () => {

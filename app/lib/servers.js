@@ -100,8 +100,13 @@ export class ServerMonitor {
     this.rerunQueued = false;
     const bases = this.getBases();
     this.roundKey = JSON.stringify([...new Set(bases.map(normaliseBase).filter(Boolean))]);
-    const { best, results } = await pickServer(bases, this.opts);
+    const picked = await pickServer(bases, this.opts);
     if (id !== this.seq) return this.current; // a newer round started (or stop() ran); this result is stale
+    const { results } = picked;
+    // Sticky: keep the server we're on while it stays healthy. Switching only because another one answered a few ms
+    // faster would reload every open page (two servers on one PC flip back and forth all the time).
+    const stay = this.current && results.find((r) => r.ok && r.base === this.current.base);
+    const best = stay ?? picked.best;
     const changed = best?.base !== this.current?.base;
     this.current = best;
     this.results = results;

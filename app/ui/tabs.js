@@ -43,8 +43,13 @@ export const isHttpUrl = (u) => { try { return /^https?:$/.test(new URL(u).proto
 
 // What a web page view does when the ServerMonitor reports a round: "render" (build the frame), "refresh" (redraw the fallback) or "none".
 // A fallback caused by a ready-timeout must not re-render on every re-probe, only when a different server took over.
-export function serverChangeAction(mode, frameBase, { current, changed } = {}) {
+// A working frame is never reloaded just because the monitor now prefers another server: only when the frame's own
+// server failed its probe and a healthy one is available.
+export function serverChangeAction(mode, frameBase, { current, changed, results } = {}) {
   if (mode === "fallback") return current && changed === true ? "render" : "refresh";
-  if (mode === "frame" && current && originOf(current.base) !== originOf(frameBase)) return "render";
+  if (mode === "frame" && current && originOf(current.base) !== originOf(frameBase)) {
+    const mine = (results ?? []).find((r) => originOf(r.base) === originOf(frameBase));
+    return mine && !mine.ok ? "render" : "none";
+  }
   return "none";
 }
